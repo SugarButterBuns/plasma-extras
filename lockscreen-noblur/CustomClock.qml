@@ -13,6 +13,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import org.kde.plasma.clock as PlasmaClock
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 
@@ -38,7 +39,13 @@ ColumnLayout {
     readonly property bool twelveHour: /a/i.test(format.replace(/'[^']*'/g, ""))
     readonly property bool amPmFirst: twelveHour && /^\s*a/i.test(format)
 
-    property date now: new Date()
+    // Updates exactly on each second (or minute, without seconds), and follows
+    // clock and time zone changes, including after waking from sleep.
+    PlasmaClock.Clock {
+        id: timeSource
+        trackSeconds: root.showSeconds
+    }
+    readonly property date now: timeSource.dateTime
     readonly property string amPm: !twelveHour ? "" : now.getHours() < 12 ? Qt.locale().amText : Qt.locale().pmText
     // Formatted with AM/PM still in the format (without it Qt would use 24-hour
     // hours), then the AM/PM text is removed.
@@ -46,19 +53,6 @@ ColumnLayout {
         .reduce((text, marker) => marker ? text.split(marker).join("") : text,
                 Qt.formatTime(now, format.replace(/[^A-Za-z]*ss/, "")))
         .trim()
-
-    // Fires just after each new second (or minute, without seconds), so the
-    // clock never lags and doesn't redraw more often than it changes.
-    Timer {
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            root.now = new Date();
-            interval = (root.showSeconds ? 1000 : 60000 - root.now.getSeconds() * 1000)
-                       - root.now.getMilliseconds() + 20;
-        }
-    }
 
     spacing: topLeft ? 0 : Kirigami.Units.smallSpacing
 
