@@ -75,6 +75,13 @@ plasma-login-custom-rebuild
 If a future update changes the code so the patch no longer applies, the build stops
 with an error and the official version stays installed.
 
+## Updating this project
+
+To install a newer version of this project, run the script from the new download
+(`sh plasma-login-custom-rebuild` in this folder), not the installed
+`plasma-login-custom-rebuild`: the installed one builds with the patch it was installed
+with. Running the new copy installs the new patch and updates the installed command.
+
 ## Remove
 
 ```sh
