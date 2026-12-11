@@ -70,6 +70,13 @@ cp "$SHARE/custom-options.patch" .
 # newer version (with any security fixes) comes out and replaces it.
 REL=$(pacman -Si plasma-login-manager | sed -n 's/^Version *: .*-\([0-9]*\).*/\1/p' | head -n 1)
 
+# Rename Arch's build steps so the steps below can run them with our additions.
+sed -i -E 's/^(prepare|build|package)\(\) *\{/_arch_\1() {/' PKGBUILD
+grep -q '^_arch_build() {' PKGBUILD && grep -q '^_arch_package() {' PKGBUILD || {
+    echo "Arch's build recipe has changed shape; not building." >&2
+    exit 1
+}
+
 cat >> PKGBUILD <<EOF
 
 # --- plasma-login-custom additions ---
@@ -77,20 +84,17 @@ pkgrel=${REL:-1}.99
 pkgdesc+=" (custom options, built for $TARGET)"
 source+=(custom-options.patch)
 sha256sums+=($(sha256sum custom-options.patch | cut -d' ' -f1))
-if declare -f prepare >/dev/null; then eval "_arch_\$(declare -f prepare)"; else _arch_prepare() { :; }; fi
+declare -F _arch_prepare >/dev/null || _arch_prepare() { :; }
 prepare() {
   _arch_prepare
   patch -d "\$srcdir/\$pkgname-\$pkgver" -Np1 -i "\$srcdir/custom-options.patch"
 }
-# Replace the system's -march/-mtune with the chosen CPU target
-_plc_cpu() { printf '%s\n' "-march=$TARGET -mtune=$TUNE \$(printf '%s\n' "\$1" | sed -E 's/(^| )-m(arch|tune)=[^ ]*//g')"; }
-eval "_arch_\$(declare -f build)"
 build() {
-  export CFLAGS="\$(_plc_cpu "\$CFLAGS")" CXXFLAGS="\$(_plc_cpu "\$CXXFLAGS")"
-  echo "CXXFLAGS: \$CXXFLAGS"
+  # The compiler uses the last -march/-mtune it's given, so these override the system's.
+  CFLAGS+=" -march=$TARGET -mtune=$TUNE"
+  CXXFLAGS+=" -march=$TARGET -mtune=$TUNE"
   _arch_build
 }
-eval "_arch_\$(declare -f package)"
 package() {
   _arch_package
   install -d "\$pkgdir/usr/share/plasma-login-custom"
@@ -99,4 +103,5 @@ package() {
 EOF
 
 makepkg -si
+cd / && rm -rf "$WORK"  # the build files aren't needed once it's installed
 echo "Done ($TARGET). Set the options in System Settings > Login Screen, then reboot to see them."
