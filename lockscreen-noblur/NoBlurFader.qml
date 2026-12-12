@@ -1,7 +1,7 @@
 /*
     Plasma's lock screen WallpaperFader without the blur and dimming: the
-    wallpaper is drawn as-is, while the password box, clock and footer fade
-    exactly as before.
+    password box, clock and footer fade exactly as before, and the wallpaper
+    is left alone.
 
     Based on WallpaperFader.qml from plasma-workspace:
     SPDX-FileCopyrightText: 2014 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
@@ -18,13 +18,10 @@ Item {
     property Item mainStack
     property Item footer
     property bool alwaysShowClock: false
-    property alias source: wallpaper.sourceItem
-
-    ShaderEffectSource {
-        id: wallpaper
-        anchors.fill: parent
-        hideSource: true
-    }
+    // The lock screen passes its wallpaper here for Plasma's fader to draw a
+    // blurred copy over it. With no blur there's nothing to draw: the wallpaper
+    // itself already shows underneath. (Drawing a copy here made it black.)
+    property Item source
 
     states: [
         State {

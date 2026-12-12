@@ -3,8 +3,8 @@
 Adds these settings to Plasma Login Manager, the boot login screen:
 
 - **Clock:** show seconds, position (center as before, top left or top right), and size
-  (50-200%). In the corners the clock uses a compact design: big hours and minutes with
-  smaller seconds and AM/PM, like the lock screen patch.
+  (50-200%). In the corners the clock is smaller and lines up with the edge, like the
+  lock screen patch, with the seconds and AM/PM the same size as the time.
 - **Login prompt** (the password box): show it only on a click or key press instead of
   when the mouse moves, how many seconds before it hides (Plasma uses 10), and how far to
   lower it (0-20% of the screen height)

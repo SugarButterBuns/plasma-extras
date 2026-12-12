@@ -9,7 +9,7 @@ Changes Plasma's lock screen in ways it has no settings for:
   open while you're typing.
 - **Lowered password box:** the profile picture, name and password box sit lower, so
   the middle of the wallpaper stays clear.
-- **Top-left clock:** big hours and minutes, smaller faded seconds and AM/PM, and the
+- **Top-left clock:** the time, with seconds and AM/PM all one size, and the
   date, with no panel behind it:
 
   ```

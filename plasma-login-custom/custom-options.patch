@@ -30,16 +30,14 @@ index 9084f28..f63a368 100644
      qml/faces/.face.icon
 diff --git a/src/frontend/greeter/qml/GreeterClock.qml b/src/frontend/greeter/qml/GreeterClock.qml
 new file mode 100644
-index 0000000..311d99a
+index 0000000..01cfa7c
 --- /dev/null
 +++ b/src/frontend/greeter/qml/GreeterClock.qml
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,72 @@
 +/*
-+    The greeter's clock. Follows the locale's 12/24-hour and date formats.
-+    - Centered: looks like Plasma's own clock.
-+    - Left or right aligned, for the corner positions: big hours and minutes,
-+      smaller faded seconds and AM/PM, and the date below.
-+    - showSeconds adds seconds; textScale sizes all of its text.
++    The greeter's clock: Plasma's clock, plus optional seconds, a size setting,
++    and left or right alignment for the corner positions. Follows the locale's
++    time and date formats.
 +
 +    Based on Clock.qml from plasma-workspace:
 +    SPDX-FileCopyrightText: 2016 David Edmundson <davidedmundson@kde.org>
@@ -61,7 +59,11 @@ index 0000000..311d99a
 +    property real textScale: 1
 +    // Qt.AlignHCenter, Qt.AlignLeft or Qt.AlignRight
 +    property int alignment: Qt.AlignHCenter
++    // The corner positions use a smaller clock than the centered one
 +    readonly property bool compact: alignment !== Qt.AlignHCenter
++
++    readonly property real size: Kirigami.Theme.defaultFont.pointSize * textScale
++    readonly property string format: Qt.locale().timeFormat(Locale.ShortFormat)
 +
 +    component ClockLabel: PlasmaComponents3.Label {
 +        readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
@@ -74,86 +76,32 @@ index 0000000..311d99a
 +        font.features: Object.assign({}, Kirigami.Theme.defaultFont.features, { "tnum": 1 })
 +    }
 +
-+    readonly property real size: Kirigami.Theme.defaultFont.pointSize * textScale
-+    readonly property string format: Qt.locale().timeFormat(Locale.ShortFormat)
-+    readonly property string separator: (format.match(/([^A-Za-z])mm/) || ["", ":"])[1]
-+    readonly property bool twelveHour: /a/i.test(format.replace(/'[^']*'/g, ""))
-+    readonly property bool amPmFirst: twelveHour && /^\s*a/i.test(format)
-+
 +    // Updates exactly on each second (or minute, without seconds), and follows
 +    // clock and time zone changes, including after waking from sleep.
 +    PlasmaClock.Clock {
 +        id: timeSource
 +        trackSeconds: root.showSeconds
 +    }
-+    readonly property date now: timeSource.dateTime
-+    readonly property string amPm: !twelveHour ? "" : now.getHours() < 12 ? Qt.locale().amText : Qt.locale().pmText
-+    // Formatted with AM/PM still in the format (without it Qt would use 24-hour
-+    // hours), then the AM/PM text is removed.
-+    readonly property string hoursMinutes: [amPm, amPm.toUpperCase(), amPm.toLowerCase()]
-+        .reduce((text, marker) => marker ? text.split(marker).join("") : text,
-+                Qt.formatTime(now, format.replace(/[^A-Za-z]*ss/, "")))
-+        .trim()
 +
 +    spacing: compact ? 0 : Kirigami.Units.smallSpacing
 +
-+    // Centered: Plasma's look
 +    ClockLabel {
-+        visible: !root.compact
-+        text: Qt.formatTime(root.now, root.showSeconds && !root.format.includes("s")
-+                            ? root.format.replace("mm", "mm" + root.separator + "ss")
++        // Seconds go after the minutes, with the locale's own separator
++        text: Qt.formatTime(timeSource.dateTime, root.showSeconds && !root.format.includes("s")
++                            ? root.format.replace("mm", "mm" + (root.format.match(/([:.])mm/) || ["", ":"])[1] + "ss")
 +                            : root.format)
-+        font.pointSize: Math.round(root.size * 7.2)
++        font.pointSize: Math.round(root.size * (root.compact ? 5 : 7.2))
 +        font.weight: Font.DemiBold
 +        font.wordSpacing: 3.0
-+        Layout.alignment: Qt.AlignHCenter
-+    }
-+
-+    // Corners: [AM/PM] 3:45 :12 [PM]
-+    Row {
-+        visible: root.compact
 +        Layout.alignment: root.alignment
-+
-+        ClockLabel {
-+            visible: root.amPmFirst
-+            anchors.baseline: big.baseline
-+            rightPadding: Math.round(root.size * 0.6)
-+            text: root.amPm
-+            font.pointSize: Math.round(root.size * 1.8)
-+            font.weight: Font.Medium
-+            opacity: 0.75
-+        }
-+        ClockLabel {
-+            id: big
-+            text: root.hoursMinutes
-+            font.pointSize: Math.round(root.size * 5)
-+            font.weight: Font.DemiBold
-+        }
-+        ClockLabel {
-+            visible: root.showSeconds
-+            anchors.baseline: big.baseline
-+            text: root.separator + Qt.formatTime(root.now, "ss")
-+            font.pointSize: Math.round(root.size * 2.2)
-+            font.weight: Font.Medium
-+            opacity: 0.75
-+        }
-+        ClockLabel {
-+            visible: root.twelveHour && !root.amPmFirst
-+            anchors.baseline: big.baseline
-+            leftPadding: Math.round(root.size * 0.6)
-+            text: root.amPm
-+            font.pointSize: Math.round(root.size * 1.8)
-+            font.weight: Font.Medium
-+            opacity: 0.75
-+        }
 +    }
 +
 +    ClockLabel {
-+        text: Qt.formatDate(root.now, Qt.locale().dateFormat(Locale.LongFormat))
++        text: Qt.formatDate(timeSource.dateTime, Qt.locale().dateFormat(Locale.LongFormat))
 +        font.pointSize: Math.round(root.size * (root.compact ? 1.7 : 2.4))
 +        font.weight: root.compact ? Font.Medium : Font.Normal
 +        Layout.alignment: root.alignment
-+        // Line the date up with the big digits' visible edge
++        // Line the date up with the time's visible edge
 +        Layout.leftMargin: root.alignment === Qt.AlignLeft ? Math.round(root.size * 0.3) : 0
 +        Layout.rightMargin: root.alignment === Qt.AlignRight ? Math.round(root.size * 0.3) : 0
 +    }
