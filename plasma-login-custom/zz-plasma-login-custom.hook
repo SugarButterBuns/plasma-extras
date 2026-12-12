@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = plasma-login-manager
+
+[Action]
+Description = Checking for custom Plasma Login Manager options...
+When = PostTransaction
+Exec = /bin/sh -c '[ -e /usr/share/plasma-login-custom/installed ] || echo "Plasma Login Manager was updated, so the clock position and blur options are off. Run plasma-login-custom-rebuild to restore them."'

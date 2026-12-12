@@ -1,0 +1,64 @@
+#!/bin/sh
+# Patches Plasma's lock screen using the settings in /etc/lockscreen-noblur.conf.
+# Run as root. Safe to rerun; the pacman hook reruns it after Plasma updates.
+set -eu
+
+UI=${LOCKDIR:-/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen}/LockScreenUi.qml
+DIR=${SRCDIR:-/usr/local/share/lockscreen-noblur}
+CONF=${CONF:-/etc/lockscreen-noblur.conf}
+MARK='// patched by lockscreen-noblur'
+
+HIDE_SECONDS=5 SHOW_ON_MOUSE_MOVE=no PASSWORD_BOX_LOWER=20 CLOCK_POSITION=topleft SHOW_SECONDS=yes
+[ -f "$CONF" ] && . "$CONF"
+case $HIDE_SECONDS in ''|*[!0-9]*|0) HIDE_SECONDS=5 ;; esac
+case $PASSWORD_BOX_LOWER in ''|*[!0-9]*) PASSWORD_BOX_LOWER=20 ;; esac
+[ "$HIDE_SECONDS" -le 600 ] || HIDE_SECONDS=600
+[ "$PASSWORD_BOX_LOWER" -le 30 ] || PASSWORD_BOX_LOWER=30
+
+[ -f "$UI" ] || { echo "lockscreen-noblur: $UI not found." >&2; exit 0; }
+
+# Always patch Plasma's original: save it when it's new, restore it otherwise.
+if grep -qF "$MARK" "$UI"; then cp "$DIR/LockScreenUi.qml.orig" "$UI"; else cp "$UI" "$DIR/LockScreenUi.qml.orig"; fi
+
+grep -q '^import org.kde.breeze.components$' "$UI" || {
+    echo "lockscreen-noblur: Plasma's lock screen has changed; not patched." >&2; exit 0; }
+for part in 'WallpaperFader {' 'id: fadeoutTimer' 'uiVisible = seenPositionChange;' 'id: mainStack' 'Clock {'; do
+    grep -qF "$part" "$UI" || echo "lockscreen-noblur: '$part' not found; that part is skipped." >&2
+done
+
+# No blur, and keep the password box open while it has text in it
+# (typing doesn't restart Plasma's hide timer).
+# Qt rejects absolute paths in imports; a file: URL is required.
+SED="/^import org.kde.breeze.components\$/a import \"file:$DIR\"
+s/WallpaperFader {/NoBlurFader {/
+/id: fadeoutTimer/,/lockScreenRoot.blockUI/{
+s/interval: [0-9]*/interval: $((HIDE_SECONDS * 1000))/
+s/if (!lockScreenRoot.blockUI) {/if (mainBlock.mainPasswordBox.text) { fadeoutTimer.restart() } else &/
+}"
+
+[ "$SHOW_ON_MOUSE_MOVE" = yes ] ||
+    SED="$SED
+s|uiVisible = seenPositionChange;|// &|"
+
+[ "$PASSWORD_BOX_LOWER" -eq 0 ] ||
+    SED="$SED
+/id: mainStack\$/a\\            y: Math.round(lockScreenRoot.height * $PASSWORD_BOX_LOWER / 100)"
+
+SECONDS_ON=$([ "$SHOW_SECONDS" = yes ] && echo true || echo false)
+TOPLEFT=$([ "$CLOCK_POSITION" = center ] && echo false || echo true)
+if [ "$SECONDS_ON$TOPLEFT" != falsefalse ]; then
+    SED="$SED
+/^[[:space:]]*Clock {\$/,/^[[:space:]]*}\$/{
+s/Clock {/CustomClock {/
+/id: clock\$/a\\            showSeconds: $SECONDS_ON; topLeft: $TOPLEFT"
+    [ "$TOPLEFT" = false ] ||
+        SED="$SED
+s,^\([[:space:]]*\)\(anchors.horizontalCenter:\|y:\),\1// \2,
+/id: clock\$/a\\            x: Math.round(parent.width * 0.04); y: Math.round(parent.height * 0.05)"
+    SED="$SED
+}"
+fi
+
+sed -i "$SED
+\$a $MARK" "$UI"
+echo "lockscreen-noblur: lock screen patched."

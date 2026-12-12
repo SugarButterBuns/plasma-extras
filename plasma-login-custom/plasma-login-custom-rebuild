@@ -1,0 +1,51 @@
+#!/bin/sh
+# Builds and installs Plasma Login Manager with the custom-options patch
+# (clock position, wallpaper blur on/off), using Arch's official build recipe.
+# Run as your normal user, not root: sh plasma-login-custom-rebuild
+set -eu
+[ "$(id -u)" -ne 0 ] || { echo "Run as your normal user, not with sudo." >&2; exit 1; }
+
+SHARE=/usr/local/share/plasma-login-custom
+HERE=$(cd "$(dirname "$0")" && pwd)
+
+# First run from the download folder: install this script, the patch and the
+# reminder hook, so later rebuilds are just: plasma-login-custom-rebuild
+if [ "$HERE" != /usr/local/bin ]; then
+    sudo install -Dm644 "$HERE/custom-options.patch" "$SHARE/custom-options.patch"
+    sudo install -Dm755 "$HERE/plasma-login-custom-rebuild" /usr/local/bin/plasma-login-custom-rebuild
+    sudo install -Dm644 "$HERE/zz-plasma-login-custom.hook" /etc/pacman.d/hooks/zz-plasma-login-custom.hook
+fi
+
+sudo pacman -S --needed base-devel git
+
+WORK=${XDG_CACHE_HOME:-$HOME/.cache}/plasma-login-custom
+rm -rf "$WORK"
+git clone --depth 1 https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-login-manager.git "$WORK"
+cd "$WORK"
+gpg --quiet --import keys/pgp/*.asc  # KDE release signing keys, to verify the source download
+cp "$SHARE/custom-options.patch" .
+
+# Release number just above the repo's, so pacman keeps this build until a
+# newer version (with any security fixes) comes out and replaces it.
+REL=$(pacman -Si plasma-login-manager | sed -n 's/^Version *: .*-\([0-9]*\).*/\1/p' | head -n 1)
+
+cat >> PKGBUILD <<EOF
+
+# --- plasma-login-custom additions ---
+pkgrel=${REL:-1}.99
+source+=(custom-options.patch)
+sha256sums+=($(sha256sum custom-options.patch | cut -d' ' -f1))
+if declare -f prepare >/dev/null; then eval "_arch_\$(declare -f prepare)"; else _arch_prepare() { :; }; fi
+prepare() {
+  _arch_prepare
+  patch -d "\$srcdir/\$pkgname-\$pkgver" -Np1 -i "\$srcdir/custom-options.patch"
+}
+eval "_arch_\$(declare -f package)"
+package() {
+  _arch_package
+  install -Dm644 /dev/null "\$pkgdir/usr/share/plasma-login-custom/installed"
+}
+EOF
+
+makepkg -si
+echo "Done. Set the options in System Settings > Login Screen, then reboot to see them."

@@ -1,0 +1,5 @@
+# Full copy of KDE's source (the change is in plasma-login-custom/custom-options.patch)
+/plasma-login-manager/
+# Local-only files
+/pics/
+*.zip

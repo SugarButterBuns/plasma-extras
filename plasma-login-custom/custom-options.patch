@@ -1,0 +1,125 @@
+diff --git a/README.md b/README.md
+index a83f0a3..9fa2f17 100644
+--- a/README.md
++++ b/README.md
+@@ -56,3 +56,8 @@ sudo systemctl enable plasmalogin
+ ### Configuration
+ 
+ The Plasma Login frontend is configured by users through `/etc/plasmalogin.conf`, which overrides distro-provided defaults at `/usr/lib/plasmalogin/defaults.conf`. In managed scenarios, the latter file can be modified to set a default wallpaper or login session, with the settings module disabled via Kiosk.
++
++The greeter's appearance can be adjusted in the `[Greeter]` group, or in System Settings → Login Screen:
++
++- `ClockPosition`: `Center` (default), `TopLeft` or `TopRight`
++- `BlurWallpaper`: `true` (default) blurs the wallpaper while the login prompt is shown; `false` keeps it sharp
+diff --git a/src/frontend/greeter/qml/Main.qml b/src/frontend/greeter/qml/Main.qml
+index ae440c0..350dbf9 100644
+--- a/src/frontend/greeter/qml/Main.qml
++++ b/src/frontend/greeter/qml/Main.qml
+@@ -98,8 +98,12 @@ Item {
+             id: clock
+             property Item shadow: clockShadow
+             visible: y > 0 && Settings.showClock
+-            anchors.horizontalCenter: parent.horizontalCenter
+-            y: (userListComponent.userList.y + mainStack.y)/2 - height/2
++            // Settings.clockPosition: 0 = Center, 1 = TopLeft, 2 = TopRight
++            readonly property bool centered: Settings.clockPosition === 0
++            readonly property int margin: Kirigami.Units.gridUnit * 2
++            anchors.horizontalCenter: centered ? parent.horizontalCenter : undefined
++            x: Settings.clockPosition === 2 ? parent.width - width - margin : margin
++            y: centered ? (userListComponent.userList.y + mainStack.y)/2 - height/2 : margin
+             Layout.alignment: Qt.AlignBaseline
+         }
+ 
+diff --git a/src/frontend/kcm/ui/Appearance.qml b/src/frontend/kcm/ui/Appearance.qml
+index 8c8c904..ba14df2 100644
+--- a/src/frontend/kcm/ui/Appearance.qml
++++ b/src/frontend/kcm/ui/Appearance.qml
+@@ -44,10 +44,41 @@ Kirigami.Page {
+                 }
+             }
+ 
++            QQC2.ComboBox {
++                Kirigami.FormData.label: i18n("Clock position:")
++                // Same order as the ClockPosition choices in plasmaloginsettingsbase.kcfg
++                model: [
++                    i18nc("@item:inlistbox clock position", "Center"),
++                    i18nc("@item:inlistbox clock position", "Top left"),
++                    i18nc("@item:inlistbox clock position", "Top right"),
++                ]
++                currentIndex: kcm.settings.clockPosition
++                onActivated: index => kcm.settings.clockPosition = index
++
++                KCM.SettingStateBinding {
++                    configObject: kcm.settings
++                    settingName: "ClockPosition"
++                    extraEnabledConditions: kcm.settings.showClock
++                }
++            }
++
+             Item {
+                 Kirigami.FormData.isSection: true
+             }
+ 
++            QQC2.CheckBox {
++                Kirigami.FormData.label: i18n("Wallpaper:")
++                text: i18n("Blur when the login prompt is shown")
++
++                checked: kcm.settings.blurWallpaper
++                onToggled: kcm.settings.blurWallpaper = checked
++
++                KCM.SettingStateBinding {
++                    configObject: kcm.settings
++                    settingName: "BlurWallpaper"
++                }
++            }
++
+             QQC2.ComboBox {
+                 Kirigami.FormData.label: i18n("Wallpaper type:")
+                 model: kcm.availableWallpaperPlugins()
+diff --git a/src/frontend/settings/plasmaloginsettingsbase.kcfg b/src/frontend/settings/plasmaloginsettingsbase.kcfg
+index fbe19ad..d5a1ad2 100644
+--- a/src/frontend/settings/plasmaloginsettingsbase.kcfg
++++ b/src/frontend/settings/plasmaloginsettingsbase.kcfg
+@@ -25,6 +25,17 @@
+     <entry name="ShowClock" type="Bool">
+       <default code="true">defaultShowClock()</default>
+     </entry>
++    <entry name="ClockPosition" type="Enum">
++      <choices>
++        <choice name="Center"/>
++        <choice name="TopLeft"/>
++        <choice name="TopRight"/>
++      </choices>
++      <default>Center</default>
++    </entry>
++    <entry name="BlurWallpaper" type="Bool">
++      <default>true</default>
++    </entry>
+     <entry name="WallpaperPluginId" type="String">
+       <default code="true">defaultWallpaperPluginId()</default>
+     </entry>
+diff --git a/src/frontend/wallpaper/wallpaperapp.cpp b/src/frontend/wallpaper/wallpaperapp.cpp
+index cc66ee7..4257a1d 100644
+--- a/src/frontend/wallpaper/wallpaperapp.cpp
++++ b/src/frontend/wallpaper/wallpaperapp.cpp
+@@ -146,17 +146,15 @@ void WallpaperApp::setupWallpaperPlugin(WallpaperWindow *window)
+ 
+ void WallpaperApp::blurScreen(const QString &screenName)
+ {
++    const bool blurEnabled = PlasmaLoginSettings::getInstance().blurWallpaper();
++
+     for (QWindow *window : topLevelWindows()) {
+         WallpaperWindow *wallpaperWindow = qobject_cast<WallpaperWindow *>(window);
+         if (!wallpaperWindow) {
+             continue;
+         }
+ 
+-        if (wallpaperWindow->screen()->name() == screenName) {
+-            wallpaperWindow->setBlur(true);
+-        } else {
+-            wallpaperWindow->setBlur(false);
+-        }
++        wallpaperWindow->setBlur(blurEnabled && wallpaperWindow->screen()->name() == screenName);
+     }
+ }
+ 
