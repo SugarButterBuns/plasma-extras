@@ -14,7 +14,13 @@ You can install either one, or both.
 This repository is private, so the download needs your GitHub sign-in. Use one of these:
 
 **In a browser:** sign in to GitHub on the CachyOS machine, open this repository,
-click **Code → Download ZIP**, then extract it (in Dolphin: right-click → Extract → Extract archive here).
+click **Code → Download ZIP**, and extract it in Dolphin (right-click → Extract → Extract
+archive here). The extracted folder is named `plasma-login-custom-main`. Open it, then
+press F4 (or right-click → Open Terminal Here) to get a terminal in it. Or type:
+
+```sh
+cd ~/Downloads/plasma-login-custom-main
+```
 
 **In a terminal:**
 
@@ -25,13 +31,15 @@ gh repo clone SugarButterBuns/plasma-login-custom
 cd plasma-login-custom
 ```
 
+Either way, your terminal is now in the downloaded folder. Run every command below from
+there. `ls` should show `README.md`, `lockscreen-noblur` and `plasma-login-custom`.
+
 ## 2. Login screen: clock position and blur
 
-From the repository folder, as your normal user (not with sudo):
+As your normal user (not with sudo):
 
 ```sh
-cd plasma-login-custom
-sh plasma-login-custom-rebuild
+sh plasma-login-custom/plasma-login-custom-rebuild
 ```
 
 It asks for your password when needed and takes a few minutes. It builds Plasma Login Manager
@@ -59,11 +67,8 @@ More detail, including how to remove it: [`plasma-login-custom/README.md`](plasm
 
 ## 3. Lock screen
 
-From the repository folder:
-
 ```sh
-cd lockscreen-noblur
-sudo sh install.sh
+sudo sh lockscreen-noblur/install.sh
 ```
 
 Press Meta+L to see it, or preview without locking:
@@ -75,12 +80,14 @@ Press Meta+L to see it, or preview without locking:
 It reapplies itself automatically after Plasma updates. Settings (timer, clock, password box
 position) are in `/etc/lockscreen-noblur.conf`; after editing, run `sudo lockscreen-noblur-apply`.
 
-Remove it with `sudo sh uninstall.sh`. More detail: [`lockscreen-noblur/README.md`](lockscreen-noblur/README.md)
+Remove it with `sudo sh lockscreen-noblur/uninstall.sh`. More detail: [`lockscreen-noblur/README.md`](lockscreen-noblur/README.md)
 
 ## Troubleshooting
 
+- **"No such file or directory":** the terminal isn't in the downloaded folder. Go back to
+  step 1's last paragraph and check `ls`.
 - **Login screen build fails:** the official version stays installed and nothing changes.
   The usual cause is a KDE update that changed the code the patch edits.
 - **Lock screen shows a plain blue "The session has been locked" screen:** the lock screen
-  couldn't load. Run `sudo sh uninstall.sh` in `lockscreen-noblur` to go back to Plasma's own,
+  couldn't load. Run `sudo sh lockscreen-noblur/uninstall.sh` to go back to Plasma's own,
   and check `/usr/lib/kscreenlocker_greet --testing 2>&1 | grep -iE "qml|error"` for the reason.
