@@ -30,6 +30,51 @@ index ae440c0..350dbf9 100644
              Layout.alignment: Qt.AlignBaseline
          }
  
+diff --git a/src/frontend/kcm/auth/plasmaloginauthhelper.cpp b/src/frontend/kcm/auth/plasmaloginauthhelper.cpp
+index 3aaaa03..c504894 100644
+--- a/src/frontend/kcm/auth/plasmaloginauthhelper.cpp
++++ b/src/frontend/kcm/auth/plasmaloginauthhelper.cpp
+@@ -340,6 +340,11 @@ ActionReply PlasmaLoginAuthHelper::save(const QVariantMap &args)
+         return ActionReply::HelperErrorReply();
+     }
+ 
++    // No wallpaper list means keep the wallpapers copied by an earlier save
++    if (!args.contains(QStringLiteral("wallpapers"))) {
++        return ActionReply::SuccessReply();
++    }
++
+     bool rc = runAsPlasmaLoginUser([homeDirPath, args]() {
+         QDir homeDir(homeDirPath);
+         QDir wallpaperDir(homeDir.absoluteFilePath("wallpapers"));
+diff --git a/src/frontend/kcm/kcm.cpp b/src/frontend/kcm/kcm.cpp
+index 856bca3..991d070 100644
+--- a/src/frontend/kcm/kcm.cpp
++++ b/src/frontend/kcm/kcm.cpp
+@@ -103,6 +103,9 @@ void PlasmaLoginKcm::save()
+             .writeEntry(item->key(), wallpaperConfiguration()->value(item->key()));
+     }
+     QVariantMap args;
++    // The wallpapers to copy for the greeter. An empty list clears the ones copied before;
++    // leaving the key out keeps them.
++    args.insert(QStringLiteral("wallpapers"), QStringList());
+ 
+     // For image wallpapers we want to copy the user-set image
+     auto imageWallpaperGroup = tempConfig.group("Greeter").group("Wallpaper").group("org.kde.image");
+@@ -112,7 +115,13 @@ void PlasmaLoginKcm::save()
+ 
+         // Copy the original image to somewhere the greeter can read it
+         const QUrl imageUri = QUrl(imageWallpaperGroup.group("General").readEntry("Image")).adjusted(QUrl::StripTrailingSlash);
+-        if (imageUri.isLocalFile()) {
++        const QString greeterHomeDir = KUser("plasmalogin").homeDir();
++        if (imageUri.isLocalFile() && !greeterHomeDir.isEmpty()
++            && imageUri.toLocalFile().startsWith(greeterHomeDir + "/wallpapers/")) {
++            // Already copied by an earlier save. We can't read that copy to send it
++            // again, so keep it instead of clearing it.
++            args.remove(QStringLiteral("wallpapers"));
++        } else if (imageUri.isLocalFile()) {
+             args.insert(syncWallpaper(imageUri));
+ 
+             QUrl adjustedUri = QUrl();
 diff --git a/src/frontend/kcm/ui/Appearance.qml b/src/frontend/kcm/ui/Appearance.qml
 index 8c8c904..ba14df2 100644
 --- a/src/frontend/kcm/ui/Appearance.qml

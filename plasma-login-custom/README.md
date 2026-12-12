@@ -5,6 +5,9 @@ Adds two settings to Plasma Login Manager, the boot login screen:
 - **Clock position:** center (as before), top left or top right
 - **Blur wallpaper:** on (as before) or off, so the wallpaper stays sharp
 
+It also fixes a Plasma Login Manager bug: clicking **Apply** on the Login Screen page reset
+the login wallpaper to Plasma's default, unless you picked the wallpaper again first.
+
 They appear in **System Settings → Login Screen**, or can be set in `/etc/plasmalogin.conf`:
 
 ```ini
@@ -69,5 +72,5 @@ sudo rm -rf /usr/local/share/plasma-login-custom /usr/local/bin/plasma-login-cus
 ## Source
 
 `custom-options.patch` is the whole change, made against the Plasma Login Manager v6.8.4
-release. It also applies to KDE's current development code, so it could be submitted to KDE
-as a merge request.
+release. Its code changes also apply to KDE's current development code (only the README
+section needs redoing), so they could be submitted to KDE as merge requests.

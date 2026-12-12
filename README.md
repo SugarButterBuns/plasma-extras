@@ -4,7 +4,7 @@ Two independent add-ons for KDE Plasma on CachyOS (or any Arch-based system):
 
 | Folder | Changes | What it adds |
 |---|---|---|
-| [`plasma-login-custom`](plasma-login-custom) | The **login screen** at boot (Plasma Login Manager) | Settings for clock position and wallpaper blur, in System Settings |
+| [`plasma-login-custom`](plasma-login-custom) | The **login screen** at boot (Plasma Login Manager) | Settings for clock position and wallpaper blur, in System Settings, plus a fix for the login wallpaper resetting |
 | [`lockscreen-noblur`](lockscreen-noblur) | The **lock screen** (Meta+L, after sleep) | No blur, top-left clock with seconds and year, click or key to show the password box |
 
 You can install either one, or both.
@@ -86,6 +86,9 @@ Remove it with `sudo sh lockscreen-noblur/uninstall.sh`. More detail: [`lockscre
 
 - **"No such file or directory":** the terminal isn't in the downloaded folder. Go back to
   step 1's last paragraph and check `ls`.
+- **Login wallpaper went back to Plasma's default:** a Plasma Login Manager bug did that when
+  you clicked Apply on the Login Screen page. This build fixes it. Pick your wallpaper again
+  once in System Settings → Login Screen and click Apply, and it will stay.
 - **Login screen build fails:** the official version stays installed and nothing changes.
   The usual cause is a KDE update that changed the code the patch edits.
 - **Lock screen shows a plain blue "The session has been locked" screen:** the lock screen
