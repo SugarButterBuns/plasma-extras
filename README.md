@@ -4,7 +4,7 @@ Two independent add-ons for KDE Plasma on CachyOS (or any Arch-based system):
 
 | Folder | Changes | What it adds |
 |---|---|---|
-| [`plasma-login-custom`](plasma-login-custom) | The **login screen** at boot (Plasma Login Manager) | Settings for clock position and wallpaper blur, in System Settings, plus a fix for the login wallpaper resetting |
+| [`plasma-login-custom`](plasma-login-custom) | The **login screen** at boot (Plasma Login Manager) | Settings for the clock (seconds, position, size), the password box (when it shows, how long, how low) and wallpaper blur, in System Settings, plus a fix for the login wallpaper resetting |
 | [`lockscreen-noblur`](lockscreen-noblur) | The **lock screen** (Meta+L, after sleep) | No blur, top-left clock with seconds and year, click or key to show the password box |
 
 You can install either one, or both.
@@ -34,7 +34,7 @@ cd plasma-login-custom
 Either way, your terminal is now in the downloaded folder. Run every command below from
 there. `ls` should show `README.md`, `lockscreen-noblur` and `plasma-login-custom`.
 
-## 2. Login screen: clock position and blur
+## 2. Login screen settings
 
 As your normal user (not with sudo):
 
@@ -46,8 +46,8 @@ It asks for your password when needed and takes a few minutes. It builds Plasma 
 from KDE's official source with Arch's official recipe plus a small patch, then installs it.
 Accept the install prompt for `plasma-login-manager ...-1.99`.
 
-Then open **System Settings → Login Screen**, choose a **Clock position**, untick
-**Blur when the login prompt is shown**, click **Apply**, and reboot.
+Then open **System Settings → Login Screen**, set the clock, login prompt and wallpaper
+options, click **Apply**, and reboot.
 
 Check it installed: `pacman -Q plasma-login-manager` should end in `-1.99`.
 

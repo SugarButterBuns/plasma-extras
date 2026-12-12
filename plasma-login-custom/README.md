@@ -1,8 +1,13 @@
-# Plasma Login Manager with clock position and blur options
+# Plasma Login Manager with more login screen options
 
-Adds two settings to Plasma Login Manager, the boot login screen:
+Adds these settings to Plasma Login Manager, the boot login screen:
 
-- **Clock position:** center (as before), top left or top right
+- **Clock:** show seconds, position (center as before, top left or top right), and size
+  (50-200%). In the corners the clock uses a compact design: big hours and minutes with
+  smaller seconds and AM/PM, like the lock screen patch.
+- **Login prompt** (the password box): show it only on a click or key press instead of
+  when the mouse moves, how many seconds before it hides (Plasma uses 10), and how far to
+  lower it (0-20% of the screen height)
 - **Blur wallpaper:** on (as before) or off, so the wallpaper stays sharp
 
 It also fixes a Plasma Login Manager bug: clicking **Apply** on the Login Screen page reset
@@ -13,8 +18,16 @@ They appear in **System Settings → Login Screen**, or can be set in `/etc/plas
 ```ini
 [Greeter]
 ClockPosition=TopLeft
+ShowSeconds=true
+ClockScale=100
 BlurWallpaper=false
+ShowPromptOnMouseMove=false
+PromptTimeout=5
+PromptOffset=15
 ```
+
+At high **Lower by** values on small screens, the Sleep/Restart/Shut Down buttons under the
+password box get close to the bottom edge; lower it less if they do.
 
 The defaults match stock Plasma Login Manager, so nothing changes until you pick something.
 

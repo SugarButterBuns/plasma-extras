@@ -1,8 +1,8 @@
 diff --git a/README.md b/README.md
-index a83f0a3..9fa2f17 100644
+index a83f0a3..eba445b 100644
 --- a/README.md
 +++ b/README.md
-@@ -56,3 +56,8 @@ sudo systemctl enable plasmalogin
+@@ -56,3 +56,13 @@ sudo systemctl enable plasmalogin
  ### Configuration
  
  The Plasma Login frontend is configured by users through `/etc/plasmalogin.conf`, which overrides distro-provided defaults at `/usr/lib/plasmalogin/defaults.conf`. In managed scenarios, the latter file can be modified to set a default wallpaper or login session, with the settings module disabled via Kiosk.
@@ -10,12 +10,197 @@ index a83f0a3..9fa2f17 100644
 +The greeter's appearance can be adjusted in the `[Greeter]` group, or in System Settings → Login Screen:
 +
 +- `ClockPosition`: `Center` (default), `TopLeft` or `TopRight`
++- `ShowSeconds`: `false` (default) or `true`
++- `ClockScale`: clock text size in percent, `50` to `200` (default `100`)
 +- `BlurWallpaper`: `true` (default) blurs the wallpaper while the login prompt is shown; `false` keeps it sharp
++- `ShowPromptOnMouseMove`: `true` (default); `false` shows the login prompt only on a click or key press
++- `PromptTimeout`: seconds before the login prompt hides, `1` to `600` (default `10`)
++- `PromptOffset`: lowers the login prompt by this percent of the screen height, `0` (default) to `20`
+diff --git a/src/frontend/greeter/CMakeLists.txt b/src/frontend/greeter/CMakeLists.txt
+index 9084f28..f63a368 100644
+--- a/src/frontend/greeter/CMakeLists.txt
++++ b/src/frontend/greeter/CMakeLists.txt
+@@ -35,6 +35,7 @@ ecm_target_qml_sources(plasma-login-greeter
+     qml/SessionButton.qml
+     qml/KeyboardButton.qml
+     qml/GreeterState.qml
++    qml/GreeterClock.qml
+ 
+     RESOURCES
+     qml/faces/.face.icon
+diff --git a/src/frontend/greeter/qml/GreeterClock.qml b/src/frontend/greeter/qml/GreeterClock.qml
+new file mode 100644
+index 0000000..adf32a6
+--- /dev/null
++++ b/src/frontend/greeter/qml/GreeterClock.qml
+@@ -0,0 +1,130 @@
++/*
++    The greeter's clock. Follows the locale's 12/24-hour and date formats.
++    - Centered: looks like Plasma's own clock.
++    - Left or right aligned, for the corner positions: big hours and minutes,
++      smaller faded seconds and AM/PM, and the date below.
++    - showSeconds adds seconds; textScale sizes all of its text.
++
++    Based on Clock.qml from plasma-workspace:
++    SPDX-FileCopyrightText: 2016 David Edmundson <davidedmundson@kde.org>
++    SPDX-FileCopyrightText: 2025 Thomas Duckworth <tduck@filotimoproject.org>
++    SPDX-License-Identifier: LGPL-2.0-or-later
++*/
++
++import QtQuick
++import QtQuick.Layouts
++
++import org.kde.plasma.components as PlasmaComponents3
++import org.kde.kirigami as Kirigami
++
++ColumnLayout {
++    id: root
++
++    property bool showSeconds: false
++    property real textScale: 1
++    // Qt.AlignHCenter, Qt.AlignLeft or Qt.AlignRight
++    property int alignment: Qt.AlignHCenter
++    readonly property bool compact: alignment !== Qt.AlignHCenter
++
++    component ClockLabel: PlasmaComponents3.Label {
++        readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
++        textFormat: Text.PlainText
++        style: software ? Text.Outline : Text.Normal
++        styleColor: software ? Kirigami.Theme.backgroundColor : "transparent"
++        // Looks better than QtTextRendering at large sizes (see plasma-workspace's Clock.qml)
++        renderType: Text.NativeRendering
++        // Same-width digits, so the time doesn't wiggle as it changes
++        font.features: Object.assign({}, Kirigami.Theme.defaultFont.features, { "tnum": 1 })
++    }
++
++    readonly property real size: Kirigami.Theme.defaultFont.pointSize * textScale
++    readonly property string format: Qt.locale().timeFormat(Locale.ShortFormat)
++    readonly property string separator: (format.match(/([^A-Za-z])mm/) || ["", ":"])[1]
++    readonly property bool twelveHour: /a/i.test(format.replace(/'[^']*'/g, ""))
++    readonly property bool amPmFirst: twelveHour && /^\s*a/i.test(format)
++
++    property date now: new Date()
++    readonly property string amPm: !twelveHour ? "" : now.getHours() < 12 ? Qt.locale().amText : Qt.locale().pmText
++    // Formatted with AM/PM still in the format (without it Qt would use 24-hour
++    // hours), then the AM/PM text is removed.
++    readonly property string hoursMinutes: [amPm, amPm.toUpperCase(), amPm.toLowerCase()]
++        .reduce((text, marker) => marker ? text.split(marker).join("") : text,
++                Qt.formatTime(now, format.replace(/[^A-Za-z]*ss/, "")))
++        .trim()
++
++    // Fires just after each new second (or minute, without seconds), so the
++    // clock never lags and doesn't redraw more often than it changes.
++    Timer {
++        running: true
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: {
++            root.now = new Date();
++            interval = (root.showSeconds ? 1000 : 60000 - root.now.getSeconds() * 1000)
++                       - root.now.getMilliseconds() + 20;
++        }
++    }
++
++    spacing: compact ? 0 : Kirigami.Units.smallSpacing
++
++    // Centered: Plasma's look
++    ClockLabel {
++        visible: !root.compact
++        text: Qt.formatTime(root.now, root.showSeconds && !root.format.includes("s")
++                            ? root.format.replace("mm", "mm" + root.separator + "ss")
++                            : root.format)
++        font.pointSize: Math.round(root.size * 7.2)
++        font.weight: Font.DemiBold
++        font.wordSpacing: 3.0
++        Layout.alignment: Qt.AlignHCenter
++    }
++
++    // Corners: [AM/PM] 3:45 :12 [PM]
++    Row {
++        visible: root.compact
++        Layout.alignment: root.alignment
++
++        ClockLabel {
++            visible: root.amPmFirst
++            anchors.baseline: big.baseline
++            rightPadding: Math.round(root.size * 0.6)
++            text: root.amPm
++            font.pointSize: Math.round(root.size * 1.8)
++            font.weight: Font.Medium
++            opacity: 0.75
++        }
++        ClockLabel {
++            id: big
++            text: root.hoursMinutes
++            font.pointSize: Math.round(root.size * 5)
++            font.weight: Font.DemiBold
++        }
++        ClockLabel {
++            visible: root.showSeconds
++            anchors.baseline: big.baseline
++            text: root.separator + Qt.formatTime(root.now, "ss")
++            font.pointSize: Math.round(root.size * 2.2)
++            font.weight: Font.Medium
++            opacity: 0.75
++        }
++        ClockLabel {
++            visible: root.twelveHour && !root.amPmFirst
++            anchors.baseline: big.baseline
++            leftPadding: Math.round(root.size * 0.6)
++            text: root.amPm
++            font.pointSize: Math.round(root.size * 1.8)
++            font.weight: Font.Medium
++            opacity: 0.75
++        }
++    }
++
++    ClockLabel {
++        text: Qt.formatDate(root.now, Qt.locale().dateFormat(Locale.LongFormat))
++        font.pointSize: Math.round(root.size * (root.compact ? 1.7 : 2.4))
++        font.weight: root.compact ? Font.Medium : Font.Normal
++        Layout.alignment: root.alignment
++        // Line the date up with the big digits' visible edge
++        Layout.leftMargin: root.alignment === Qt.AlignLeft ? Math.round(root.size * 0.3) : 0
++        Layout.rightMargin: root.alignment === Qt.AlignRight ? Math.round(root.size * 0.3) : 0
++    }
++}
+diff --git a/src/frontend/greeter/qml/GreeterState.qml b/src/frontend/greeter/qml/GreeterState.qml
+index f3233e1..f5bd53e 100644
+--- a/src/frontend/greeter/qml/GreeterState.qml
++++ b/src/frontend/greeter/qml/GreeterState.qml
+@@ -120,7 +120,7 @@ Item {
+     Timer {
+         id: greeterTimeoutTimer
+         running: false
+-        interval: 10000
++        interval: PlasmaLogin.Settings.promptTimeout * 1000
+         onTriggered: {
+             if (internal.activeWindow) {
+                 greeterState.showPassword = false;
 diff --git a/src/frontend/greeter/qml/Main.qml b/src/frontend/greeter/qml/Main.qml
-index ae440c0..350dbf9 100644
+index ae440c0..a73b180 100644
 --- a/src/frontend/greeter/qml/Main.qml
 +++ b/src/frontend/greeter/qml/Main.qml
-@@ -98,8 +98,12 @@ Item {
+@@ -73,7 +73,12 @@ Item {
+         cursorShape: uiVisible ? Qt.ArrowCursor : Qt.BlankCursor
+ 
+         onPressed: PlasmaLogin.GreeterState.activateWindow(Window.window);
+-        onPositionChanged: PlasmaLogin.GreeterState.activateWindow(Window.window);
++        onPositionChanged: {
++            // Moving the mouse keeps a shown prompt open, but only brings it up if allowed
++            if (uiVisible || Settings.showPromptOnMouseMove) {
++                PlasmaLogin.GreeterState.activateWindow(Window.window);
++            }
++        }
+ 
+         DropShadow {
+             id: clockShadow
+@@ -94,12 +99,19 @@ Item {
+             }
+         }
+ 
+-        BreezeComponents.Clock {
++        GreeterClock {
              id: clock
              property Item shadow: clockShadow
              visible: y > 0 && Settings.showClock
@@ -24,11 +209,22 @@ index ae440c0..350dbf9 100644
 +            // Settings.clockPosition: 0 = Center, 1 = TopLeft, 2 = TopRight
 +            readonly property bool centered: Settings.clockPosition === 0
 +            readonly property int margin: Kirigami.Units.gridUnit * 2
++            alignment: centered ? Qt.AlignHCenter : Settings.clockPosition === 2 ? Qt.AlignRight : Qt.AlignLeft
++            showSeconds: Settings.showSeconds
++            textScale: Settings.clockScale / 100
 +            anchors.horizontalCenter: centered ? parent.horizontalCenter : undefined
 +            x: Settings.clockPosition === 2 ? parent.width - width - margin : margin
 +            y: centered ? (userListComponent.userList.y + mainStack.y)/2 - height/2 : margin
              Layout.alignment: Qt.AlignBaseline
          }
+ 
+@@ -107,6 +119,7 @@ Item {
+             id: mainStack
+             anchors.left: parent.left
+             anchors.right: parent.right
++            y: Math.round(root.height * Settings.promptOffset / 100)
+ 
+             height: root.height + Kirigami.Units.gridUnit * 3
  
 diff --git a/src/frontend/kcm/auth/plasmaloginauthhelper.cpp b/src/frontend/kcm/auth/plasmaloginauthhelper.cpp
 index 3aaaa03..c504894 100644
@@ -76,13 +272,26 @@ index 856bca3..991d070 100644
  
              QUrl adjustedUri = QUrl();
 diff --git a/src/frontend/kcm/ui/Appearance.qml b/src/frontend/kcm/ui/Appearance.qml
-index 8c8c904..ba14df2 100644
+index 8c8c904..175dbce 100644
 --- a/src/frontend/kcm/ui/Appearance.qml
 +++ b/src/frontend/kcm/ui/Appearance.qml
-@@ -44,10 +44,41 @@ Kirigami.Page {
+@@ -44,10 +44,147 @@ Kirigami.Page {
                  }
              }
  
++            QQC2.CheckBox {
++                text: i18n("Show seconds")
++
++                checked: kcm.settings.showSeconds
++                onToggled: kcm.settings.showSeconds = checked
++
++                KCM.SettingStateBinding {
++                    configObject: kcm.settings
++                    settingName: "ShowSeconds"
++                    extraEnabledConditions: kcm.settings.showClock
++                }
++            }
++
 +            QQC2.ComboBox {
 +                Kirigami.FormData.label: i18n("Clock position:")
 +                // Same order as the ClockPosition choices in plasmaloginsettingsbase.kcfg
@@ -101,10 +310,103 @@ index 8c8c904..ba14df2 100644
 +                }
 +            }
 +
++            RowLayout {
++                Kirigami.FormData.label: i18n("Clock size:")
++
++                QQC2.Slider {
++                    id: clockScaleSlider
++                    Layout.preferredWidth: Kirigami.Units.gridUnit * 12
++                    from: 50
++                    to: 200
++                    stepSize: 10
++                    snapMode: QQC2.Slider.SnapAlways
++
++                    value: kcm.settings.clockScale
++                    onMoved: kcm.settings.clockScale = value
++
++                    KCM.SettingStateBinding {
++                        configObject: kcm.settings
++                        settingName: "ClockScale"
++                        extraEnabledConditions: kcm.settings.showClock
++                    }
++                }
++                QQC2.Label {
++                    enabled: clockScaleSlider.enabled
++                    text: i18nc("@label percentage", "%1%", clockScaleSlider.value)
++                }
++            }
++
              Item {
                  Kirigami.FormData.isSection: true
              }
  
++            QQC2.CheckBox {
++                Kirigami.FormData.label: i18n("Login prompt:")
++                text: i18n("Show when the mouse moves")
++
++                checked: kcm.settings.showPromptOnMouseMove
++                onToggled: kcm.settings.showPromptOnMouseMove = checked
++
++                KCM.SettingStateBinding {
++                    configObject: kcm.settings
++                    settingName: "ShowPromptOnMouseMove"
++                }
++            }
++
++            QQC2.Label {
++                Layout.fillWidth: true
++                text: i18n("Otherwise, only a click or a key press shows it.")
++                font: Kirigami.Theme.smallFont
++                opacity: 0.7
++                wrapMode: Text.Wrap
++            }
++
++            QQC2.SpinBox {
++                Kirigami.FormData.label: i18n("Hide after:")
++                from: 1
++                to: 600
++                editable: true
++                textFromValue: (value, locale) => i18np("%1 second", "%1 seconds", value)
++                valueFromText: (text, locale) => parseInt(text) || 1
++
++                value: kcm.settings.promptTimeout
++                onValueModified: kcm.settings.promptTimeout = value
++
++                KCM.SettingStateBinding {
++                    configObject: kcm.settings
++                    settingName: "PromptTimeout"
++                }
++            }
++
++            RowLayout {
++                Kirigami.FormData.label: i18n("Lower by:")
++
++                QQC2.Slider {
++                    id: promptOffsetSlider
++                    Layout.preferredWidth: Kirigami.Units.gridUnit * 12
++                    from: 0
++                    to: 20
++                    stepSize: 1
++                    snapMode: QQC2.Slider.SnapAlways
++
++                    value: kcm.settings.promptOffset
++                    onMoved: kcm.settings.promptOffset = value
++
++                    KCM.SettingStateBinding {
++                        configObject: kcm.settings
++                        settingName: "PromptOffset"
++                    }
++                }
++                QQC2.Label {
++                    enabled: promptOffsetSlider.enabled
++                    text: i18nc("@label percentage of the screen height", "%1%", promptOffsetSlider.value)
++                }
++            }
++
++            Item {
++                Kirigami.FormData.isSection: true
++            }
++
 +            QQC2.CheckBox {
 +                Kirigami.FormData.label: i18n("Wallpaper:")
 +                text: i18n("Blur when the login prompt is shown")
@@ -122,10 +424,10 @@ index 8c8c904..ba14df2 100644
                  Kirigami.FormData.label: i18n("Wallpaper type:")
                  model: kcm.availableWallpaperPlugins()
 diff --git a/src/frontend/settings/plasmaloginsettingsbase.kcfg b/src/frontend/settings/plasmaloginsettingsbase.kcfg
-index fbe19ad..d5a1ad2 100644
+index fbe19ad..80f02c9 100644
 --- a/src/frontend/settings/plasmaloginsettingsbase.kcfg
 +++ b/src/frontend/settings/plasmaloginsettingsbase.kcfg
-@@ -25,6 +25,17 @@
+@@ -25,6 +25,42 @@
      <entry name="ShowClock" type="Bool">
        <default code="true">defaultShowClock()</default>
      </entry>
@@ -137,8 +439,33 @@ index fbe19ad..d5a1ad2 100644
 +      </choices>
 +      <default>Center</default>
 +    </entry>
++    <entry name="ShowSeconds" type="Bool">
++      <default>false</default>
++    </entry>
++    <entry name="ClockScale" type="Int">
++      <label>Clock text size, in percent of the normal size</label>
++      <default>100</default>
++      <min>50</min>
++      <max>200</max>
++    </entry>
 +    <entry name="BlurWallpaper" type="Bool">
 +      <default>true</default>
++    </entry>
++    <entry name="ShowPromptOnMouseMove" type="Bool">
++      <label>Show the login prompt when the mouse moves, not only on a click or key press</label>
++      <default>true</default>
++    </entry>
++    <entry name="PromptTimeout" type="Int">
++      <label>Seconds of inactivity before the login prompt hides</label>
++      <default>10</default>
++      <min>1</min>
++      <max>600</max>
++    </entry>
++    <entry name="PromptOffset" type="Int">
++      <label>How far to lower the login prompt, in percent of the screen height</label>
++      <default>0</default>
++      <min>0</min>
++      <max>20</max>
 +    </entry>
      <entry name="WallpaperPluginId" type="String">
        <default code="true">defaultWallpaperPluginId()</default>
