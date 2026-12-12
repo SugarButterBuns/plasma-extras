@@ -43,6 +43,9 @@ Then open **System Settings → Login Screen**, choose a **Clock position**, unt
 
 Check it installed: `pacman -Q plasma-login-manager` should end in `-1.99`.
 
+The build is compiled for your CPU (x86-64, x86-64-v3, x86-64-v4 or znver4), matching your CachyOS repositories. See
+[CPU-optimized builds](plasma-login-custom/README.md#cpu-optimized-builds) to choose one yourself.
+
 **After updates:** official updates to Plasma Login Manager install normally (so you get
 security fixes right away) and put the login screen back to stock. pacman prints a reminder;
 run this to get your options back:

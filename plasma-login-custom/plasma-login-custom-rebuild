@@ -1,9 +1,18 @@
 #!/bin/sh
 # Builds and installs Plasma Login Manager with the custom-options patch
-# (clock position, wallpaper blur on/off), using Arch's official build recipe.
-# Run as your normal user, not root: sh plasma-login-custom-rebuild
+# (clock position, wallpaper blur on/off), using Arch's official build recipe,
+# compiled for your CPU like CachyOS's optimized packages.
+# Run as your normal user, not root:
+#   sh plasma-login-custom-rebuild [auto|x86-64|x86-64-v3|x86-64-v4|znver4]
+# auto (the default) picks the same CPU target as your CachyOS repositories.
 set -eu
 [ "$(id -u)" -ne 0 ] || { echo "Run as your normal user, not with sudo." >&2; exit 1; }
+
+TARGET=${1:-auto}
+case $TARGET in
+auto | x86-64 | x86-64-v3 | x86-64-v4 | znver4) ;;
+*) echo "Unknown CPU target '$TARGET'. Use auto, x86-64, x86-64-v3, x86-64-v4 or znver4." >&2; exit 1 ;;
+esac
 
 SHARE=/usr/local/share/plasma-login-custom
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -17,6 +26,38 @@ if [ "$HERE" != /usr/local/bin ]; then
 fi
 
 sudo pacman -S --needed base-devel git
+
+# Succeeds if this CPU can run code built for target $1. A build it can't run
+# would crash the login screen at boot, so this is checked before building.
+supports() {
+    case $1 in
+    x86-64) true ;;
+    znver4)
+        case $(gcc -march=native -Q --help=target | awk '$1 == "-march=" { print $2; exit }') in
+        znver[4-9]) true ;;
+        *) false ;;
+        esac ;;
+    *) /usr/lib/ld-linux-x86-64.so.2 --help | grep -q "^[[:space:]]*$1 (supported" ;;
+    esac
+}
+
+if [ "$TARGET" = auto ]; then
+    REPOS=$(pacman-conf --repo-list)
+    TARGET=x86-64
+    for pair in znver4:cachyos-znver4 x86-64-v4:cachyos-v4 x86-64-v3:cachyos-v3; do
+        if printf '%s\n' "$REPOS" | grep -qx "${pair#*:}" && supports "${pair%%:*}"; then
+            TARGET=${pair%%:*}
+            break
+        fi
+    done
+fi
+supports "$TARGET" || {
+    echo "This CPU can't run code built for $TARGET, so the login screen would crash. Not building." >&2
+    exit 1
+}
+TUNE=generic
+[ "$TARGET" != znver4 ] || TUNE=znver4
+echo "Building for CPU target: $TARGET"
 
 WORK=${XDG_CACHE_HOME:-$HOME/.cache}/plasma-login-custom
 rm -rf "$WORK"
@@ -33,6 +74,7 @@ cat >> PKGBUILD <<EOF
 
 # --- plasma-login-custom additions ---
 pkgrel=${REL:-1}.99
+pkgdesc+=" (custom options, built for $TARGET)"
 source+=(custom-options.patch)
 sha256sums+=($(sha256sum custom-options.patch | cut -d' ' -f1))
 if declare -f prepare >/dev/null; then eval "_arch_\$(declare -f prepare)"; else _arch_prepare() { :; }; fi
@@ -40,12 +82,21 @@ prepare() {
   _arch_prepare
   patch -d "\$srcdir/\$pkgname-\$pkgver" -Np1 -i "\$srcdir/custom-options.patch"
 }
+# Replace the system's -march/-mtune with the chosen CPU target
+_plc_cpu() { printf '%s\n' "-march=$TARGET -mtune=$TUNE \$(printf '%s\n' "\$1" | sed -E 's/(^| )-m(arch|tune)=[^ ]*//g')"; }
+eval "_arch_\$(declare -f build)"
+build() {
+  export CFLAGS="\$(_plc_cpu "\$CFLAGS")" CXXFLAGS="\$(_plc_cpu "\$CXXFLAGS")"
+  echo "CXXFLAGS: \$CXXFLAGS"
+  _arch_build
+}
 eval "_arch_\$(declare -f package)"
 package() {
   _arch_package
-  install -Dm644 /dev/null "\$pkgdir/usr/share/plasma-login-custom/installed"
+  install -d "\$pkgdir/usr/share/plasma-login-custom"
+  echo $TARGET > "\$pkgdir/usr/share/plasma-login-custom/installed"
 }
 EOF
 
 makepkg -si
-echo "Done. Set the options in System Settings > Login Screen, then reboot to see them."
+echo "Done ($TARGET). Set the options in System Settings > Login Screen, then reboot to see them."

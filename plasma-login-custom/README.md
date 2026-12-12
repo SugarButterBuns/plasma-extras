@@ -27,6 +27,25 @@ It asks for your password when it needs it. It builds Plasma Login Manager from
 KDE's official source with Arch's official build recipe plus `custom-options.patch`,
 then installs it. Set the options in System Settings, then reboot.
 
+## CPU-optimized builds
+
+Like CachyOS's own packages, the build is compiled for your CPU. By default it picks the
+same target as your CachyOS repositories:
+
+| Target | CachyOS repository | CPUs |
+|---|---|---|
+| `x86-64` | `cachyos` | Any 64-bit x86 CPU |
+| `x86-64-v3` | `cachyos-v3` | Most CPUs from 2015 on (AVX2) |
+| `x86-64-v4` | `cachyos-v4` | CPUs with AVX-512 |
+| `znver4` | `cachyos-znver4` | AMD Zen 4 and Zen 5 |
+
+To pick one yourself, name it: `plasma-login-custom-rebuild x86-64-v3`. The script refuses
+a target your CPU can't run, since that build would crash the login screen at boot.
+`pacman -Qi plasma-login-manager` shows the target in its description.
+
+The login screen spends almost all its time in Qt and the graphics driver, which CachyOS
+already optimizes, so don't expect a visible speed difference.
+
 ## Updates and security fixes
 
 The package keeps its official name, so `pacman -Syu` installs official updates as
