@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds and installs Plasma Login Manager with the custom-options patch
-# (clock position, wallpaper blur on/off), using Arch's official build recipe,
-# compiled for your CPU like CachyOS's optimized packages.
+# (clock, login prompt and wallpaper blur settings), using Arch's official build
+# recipe, compiled for your CPU like CachyOS's optimized packages.
 # Run as your normal user, not root:
 #   sh plasma-login-custom-rebuild [auto|x86-64|x86-64-v3|x86-64-v4|znver4]
 # auto (the default) picks the same CPU target as your CachyOS repositories.

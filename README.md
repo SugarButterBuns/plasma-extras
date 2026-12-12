@@ -162,6 +162,8 @@ The lock screen reapplies itself automatically after Plasma updates.
   once in System Settings → Login Screen and click Apply, and it will stay.
 - **Login screen build fails:** the official version stays installed and nothing changes.
   The usual cause is a KDE update that changed the code the patch edits.
+- **Lock screen wallpaper is black:** an earlier version of the lock screen patch did that.
+  Run `sudo sh lockscreen-noblur/install.sh` from the new download.
 - **Lock screen shows a plain blue "The session has been locked" screen:** the lock screen
   couldn't load. Run `sudo sh lockscreen-noblur/uninstall.sh` to go back to Plasma's own,
   and check `/usr/lib/kscreenlocker_greet --testing 2>&1 | grep -iE "qml|error"` for the reason.
