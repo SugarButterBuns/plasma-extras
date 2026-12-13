@@ -1,6 +1,8 @@
-# Plasma login screen, lock screen and sound tweaks for CachyOS
+# Plasma Extras
 
-Three independent add-ons for KDE Plasma on CachyOS (or any Arch-based system):
+Login screen, lock screen and sound settings that KDE Plasma doesn't have.
+
+Three independent add-ons for CachyOS (or any Arch-based system):
 
 | Folder | Changes | What it adds |
 |---|---|---|
@@ -26,19 +28,19 @@ Use one of these:
 
 **In a browser:** open this repository on the CachyOS machine,
 click **Code → Download ZIP**, and extract it in Dolphin (right-click → Extract → Extract
-archive here). The extracted folder is named `plasma-login-custom-main`. Open it, then
+archive here). The extracted folder is named `plasma-extras-main`. Open it, then
 press F4 (or right-click → Open Terminal Here) to get a terminal in it. Or type:
 
 ```sh
-cd ~/Downloads/plasma-login-custom-main
+cd ~/Downloads/plasma-extras-main
 ```
 
 **In a terminal:**
 
 ```sh
 sudo pacman -S --needed git
-git clone https://github.com/SugarButterBuns/plasma-login-custom.git
-cd plasma-login-custom
+git clone https://github.com/SugarButterBuns/plasma-extras.git
+cd plasma-extras
 ```
 
 Either way, your terminal is now in the downloaded folder. Run every command below from
@@ -108,17 +110,19 @@ Your settings are kept: the login screen's in `/etc/plasmalogin.conf`, the lock 
 
 ### 1. Get the new version
 
+This project used to be called `plasma-login-custom`, so your old download may have that name.
+
 **If you downloaded the ZIP:** delete the old folder first, so the new one doesn't mix with it:
 
 ```sh
-rm -rf ~/Downloads/plasma-login-custom-main
+rm -rf ~/Downloads/plasma-login-custom-main ~/Downloads/plasma-extras-main
 ```
 
 Then download and extract the ZIP again as in [step 1 of the first-time install](#1-get-the-files-onto-cachyos),
-and open a terminal in the new `plasma-login-custom-main` folder.
+and open a terminal in the new `plasma-extras-main` folder.
 
-**If you cloned it:** open a terminal in your clone (`~/plasma-login-custom` if you
-cloned it from your home folder) and run:
+**If you cloned it:** open a terminal in your clone (`~/plasma-extras`, or
+`~/plasma-login-custom` if it's older, if you cloned it from your home folder) and run:
 
 ```sh
 git pull
