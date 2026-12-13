@@ -2,6 +2,7 @@
 /plasma-login-manager/
 # Local-only files
 /pics/
+/example CLI from TestCord/
 *.zip
 
 # makepkg leftovers

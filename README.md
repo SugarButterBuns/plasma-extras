@@ -16,7 +16,7 @@ You can [remove everything](#remove) again.
 
 ## Install
 
-You don't need to know Linux well for this. You copy three commands, one at a time.
+You don't need to know Linux well for this. It's one small app with a menu.
 
 **1. Open a terminal.** Press the Meta (Windows) key, type `Konsole`, and press Enter. Copy
 a command below, paste it there with **Ctrl+Shift+V**, and press Enter to run it.
@@ -30,23 +30,33 @@ sudo pacman -Syu
 It asks for your password. Nothing shows while you type it; that's normal. Press Enter when
 it asks to proceed.
 
-**3. Download Plasma Extras:**
+**3. Download the app and start it:**
 
 ```sh
-sudo pacman -S --needed git && git clone https://github.com/SugarButterBuns/plasma-extras.git
+curl -fL --create-dirs -o ~/Downloads/plasma-extras https://github.com/SugarButterBuns/plasma-extras/releases/latest/download/plasma-extras && bash ~/Downloads/plasma-extras
 ```
 
-**4. Start the installer:**
+You'll see this menu:
 
-```sh
-sh plasma-extras/install.sh
+```
+Plasma Extras - login screen, lock screen and sound add-ons for KDE Plasma
+
+  Login screen  not installed
+  Lock screen   not installed
+  Sound Format  not installed
+
+What would you like to do? (arrow keys, then Enter)
+> Install add-ons
+  Help
+  Quit
 ```
 
-It asks about each add-on. Type `y` and Enter for the ones you want, or just Enter to skip.
-The login screen takes a few minutes; the others are quick. At the end it tells you what
+**4. Choose Install add-ons.** Tick the ones you want with the Space key, then press Enter. The
+login screen takes a few minutes; the others are quick. At the end it tells you what
 worked and what to do next.
 
-Keep the `plasma-extras` folder in your home folder. You need it to update or remove the add-ons.
+After that, **Plasma Extras** is in your application menu, so you won't need these commands
+again. You can delete the downloaded file.
 
 ## Use
 
@@ -68,48 +78,33 @@ Keep the `plasma-extras` folder in your home folder. You need it to update or re
 
 ## Update
 
-Run the installer again. It gets the newest version and offers to update what you have.
-Your settings are kept.
+Open **Plasma Extras** from the application menu and choose **Update or repair what I have**.
+It always gets the newest version, and your settings are kept.
 
-```sh
-sh plasma-extras/install.sh
-```
-
-**Did you install this before December 13, 2026?** Back then it was called
-`plasma-login-custom` and had no installer. Follow steps 3 and 4 of [Install](#install)
-once; the installer finds the add-ons you have. Then you can delete the old
-`plasma-login-custom` or `plasma-login-custom-main` folder.
+**Did you install this before the app existed?** Do step 3 of [Install](#install) once. It finds
+the add-ons you have. Then choose **Update or repair what I have**, and delete your old download folder.
 
 ### After a KDE update
 
-Only the login screen needs you. An official update to it puts the normal login screen back,
-and the update prints a reminder. To get your options back, run:
-
-```sh
-plasma-login-custom-rebuild
-```
+Only the login screen needs you. An official update to it puts the normal login screen back.
+To get your options back, open **Plasma Extras** and choose **Update or repair what I have**.
 
 The lock screen puts itself back. The sound page isn't affected; if it ever stops opening
-after a big update, run the installer again.
+after a big update, do the same.
 
 ## Remove
 
-This asks about each add-on and puts KDE's own version back:
-
-```sh
-sh plasma-extras/uninstall.sh
-```
+Open **Plasma Extras**, choose **Remove add-ons**, and tick the ones to remove. KDE's own
+version comes back. When none are left, the app removes itself too.
 
 ## If something goes wrong
 
-- **"No such file or directory" or "cannot open":** the terminal is in another folder. Close it, open a new
-  one, and try again. If it still happens, do step 3 of [Install](#install) again.
-- **"destination path 'plasma-extras' already exists":** you already downloaded it. Go on to step 4.
-- **The installer skipped the login screen:** your computer uses a different login screen
-  (often SDDM), so that add-on can't change it. The other two still work.
-- **The installer says an add-on didn't install:** update your system (step 2), restart, and
-  try again. If the login screen build still fails, KDE has probably changed the code this
-  project edits. Your normal login screen stays in place.
+- **"Couldn't download Plasma Extras":** check your internet connection and try again.
+- **It says this computer doesn't use Plasma Login Manager:** you have a different login
+  screen (often SDDM), so that add-on can't change it. The other two still work.
+- **An add-on failed to install:** update your system (step 2), restart, and try again. If
+  the login screen still fails, KDE has probably changed the code this project edits. Your
+  normal login screen stays in place.
 - **Login wallpaper went back to Plasma's default:** pick it again once in **System Settings →
   Login Screen** and click **Apply**. The login screen add-on fixes the bug that caused it.
 - **No sound after changing the sound format:** set the device back to **Automatic** on the
@@ -119,15 +114,18 @@ sh plasma-extras/uninstall.sh
   rm ~/.config/wireplumber/wireplumber.conf.d/90-sound-format.conf
   ```
 
-- **Lock screen wallpaper is black:** an early version did that. Run the installer again.
+- **Lock screen wallpaper is black:** an early version did that. Choose **Update or repair what I have**.
 - **Lock screen is plain blue and says "The session has been locked":** you can still unlock.
-  Then run `sh plasma-extras/uninstall.sh` and remove the lock screen add-on.
+  Then open **Plasma Extras** and remove the lock screen add-on.
 
 ## For experienced users
 
-Each add-on can be installed by itself from its own folder; see the README there. If you'd
-rather not use git, **Code → Download ZIP** works too: extract it and run `sh install.sh` in
-the folder. A ZIP can't update itself, so download it again for new versions.
+[`plasma-extras`](plasma-extras) is a readable script, not a compiled program. It downloads
+this repository to a temporary folder and runs the add-on's own installer from it. It also
+takes commands, such as `plasma-extras install lock-screen`; see `plasma-extras help`.
+
+You can also clone this repository and run `bash plasma-extras` in it, which uses the files
+in the clone, or install one add-on from its own folder; see the README there.
 
 The login screen add-on builds Plasma Login Manager 6.8.4 from KDE's source with Arch's own
 recipe plus a patch, compiled [for your CPU](plasma-login-custom/README.md#cpu-optimized-builds).

@@ -1,0 +1,378 @@
+#!/bin/bash
+# Plasma Extras: installs, updates and removes the add-ons from
+# https://github.com/SugarButterBuns/plasma-extras
+# Run it as your normal user for a menu: bash plasma-extras
+# Or name what to do, see: bash plasma-extras help
+set -u
+
+SOURCE=https://github.com/SugarButterBuns/plasma-extras/archive/refs/heads/main.tar.gz
+APP=/usr/local/bin/plasma-extras
+MENU_ENTRY=/usr/local/share/applications/plasma-extras.desktop
+LOCK_QML=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreenUi.qml
+
+IDS=(login-screen lock-screen sound-format)
+declare -A NAME=(
+    [login-screen]="Login screen"
+    [lock-screen]="Lock screen"
+    [sound-format]="Sound Format"
+)
+declare -A ABOUT=(
+    [login-screen]="more settings for the screen after startup"
+    [lock-screen]="no blur, clock with seconds, for Meta+L"
+    [sound-format]="pick the bit depth and Hz of your sound"
+)
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    BOLD=$'\e[1m' DIM=$'\e[2m' BLUE=$'\e[34m' GREEN=$'\e[32m' RED=$'\e[31m' OFF=$'\e[0m'
+else
+    BOLD='' DIM='' BLUE='' GREEN='' RED='' OFF=''
+fi
+
+# --- Add-ons ---------------------------------------------------------------
+
+installed() {
+    case $1 in
+    login-screen) [ -e /usr/local/bin/plasma-login-custom-rebuild ] ;;
+    lock-screen) [ -e /usr/local/bin/lockscreen-noblur-apply ] ;;
+    sound-format) pacman -Qq plasma-sound-format >/dev/null 2>&1 ;;
+    esac
+}
+
+# Says why an add-on can't work on this computer, or nothing if it can
+blocked() {
+    case $1 in
+    login-screen)
+        [[ $(readlink /etc/systemd/system/display-manager.service) == */plasmalogin.service ]] ||
+            echo "this computer doesn't use Plasma Login Manager" ;;
+    lock-screen)
+        [ -f "$LOCK_QML" ] || echo "KDE Plasma's lock screen wasn't found" ;;
+    esac
+}
+
+status() {
+    local why
+    if ! installed "$1"; then
+        why=$(blocked "$1")
+        echo "${DIM}${why:-not installed}${OFF}"
+    elif [ "$1" = login-screen ] && [ ! -e /usr/share/plasma-login-custom/installed ]; then
+        echo "${RED}turned off by a KDE update; choose Update to fix${OFF}"
+    else
+        echo "${GREEN}installed${OFF}"
+    fi
+}
+
+# These two are called as "${action}_addon" in work()
+# shellcheck disable=SC2329
+install_addon() {
+    case $1 in
+    login-screen) sh "$DIR/plasma-login-custom/plasma-login-custom-rebuild" ;;
+    lock-screen) sudo sh "$DIR/lockscreen-noblur/install.sh" ;;
+    sound-format) sh "$DIR/sound-format/install.sh" ;;
+    esac
+}
+
+# shellcheck disable=SC2329
+remove_addon() {
+    case $1 in
+    login-screen) sh "$DIR/plasma-login-custom/uninstall.sh" ;;
+    lock-screen) sudo sh "$DIR/lockscreen-noblur/uninstall.sh" ;;
+    sound-format) sh "$DIR/sound-format/uninstall.sh" ;;
+    esac
+}
+
+next_step() {
+    case $1 in
+    login-screen) echo "choose your options in System Settings > Login Screen, then restart." ;;
+    lock-screen) echo "press Meta+L to see it. Meta is the Windows key." ;;
+    sound-format) echo "open System Settings > Sound Format. Reopen System Settings if it's open." ;;
+    esac
+}
+
+# Adds this app to the application menu and as a command, so it's easy to find again
+install_app() {
+    sudo install -Dm755 "$DIR/plasma-extras" "$APP" && sudo install -Dm644 /dev/stdin "$MENU_ENTRY" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Plasma Extras
+Comment=Install, update or remove the Plasma Extras add-ons
+Exec=$APP
+Icon=preferences-desktop-plasma
+Terminal=true
+Categories=System;
+EOF
+}
+
+# work <install|remove> <add-ons...>: does it and shows how each one went
+work() {
+    local action=$1 id ok=() failed=()
+    shift
+    echo
+    echo "This can take several minutes."
+    echo "- If it asks for a password, type yours and press Enter. Nothing shows while you type."
+    echo "- If it asks to proceed, press Enter."
+    for id; do
+        echo
+        echo "${BOLD}=== ${NAME[$id]} ===${OFF}"
+        if "${action}_addon" "$id"; then ok+=("$id"); else failed+=("$id"); fi
+    done
+
+    if [ "$action" = install ] && [ ${#ok[@]} -gt 0 ]; then
+        install_app || echo "Couldn't add Plasma Extras to the application menu."
+    fi
+
+    echo
+    echo "${BOLD}=== Finished ===${OFF}"
+    for id in "${ok[@]}"; do
+        if [ "$action" = install ]; then
+            echo "${GREEN}Installed${OFF} ${NAME[$id]}: $(next_step "$id")"
+        else
+            echo "${GREEN}Removed${OFF} ${NAME[$id]}"
+        fi
+    done
+    for id in "${failed[@]}"; do
+        echo "${RED}Failed${OFF} ${NAME[$id]}: the reason is in the messages above."
+    done
+    if [ "$action" = install ] && [ ${#ok[@]} -gt 0 ]; then
+        echo
+        echo "To update or remove add-ons later, open Plasma Extras from the application menu."
+    fi
+    if [ "$action" = install ] && [ ${#failed[@]} -gt 0 ]; then
+        echo
+        echo "Updating your system often fixes a failed install. Run this, restart, and try again:"
+        echo "  sudo pacman -Syu"
+    fi
+
+    if [ "$action" = remove ] && [ -e "$APP" ] && ! any_installed; then
+        sudo rm -f "$APP" "$MENU_ENTRY" &&
+            echo "No add-ons are left, so Plasma Extras was removed from the application menu too."
+    fi
+    [ ${#failed[@]} -eq 0 ]
+}
+
+any_installed() {
+    local id
+    for id in "${IDS[@]}"; do ! installed "$id" || return 0; done
+    return 1
+}
+
+# --- Menu ------------------------------------------------------------------
+
+# Reads one key press into KEY: up, down, space, enter, back or other
+read_key() {
+    local c rest=
+    IFS= read -rsn1 c </dev/tty || exit 1
+    case $c in
+    '') KEY=enter ;;
+    ' ') KEY=space ;;
+    k) KEY=up ;;
+    j) KEY=down ;;
+    q) KEY=back ;;
+    $'\e')
+        IFS= read -rsn2 -t 0.1 rest </dev/tty
+        case $rest in
+        '[A' | OA) KEY=up ;;
+        '[B' | OB) KEY=down ;;
+        '') KEY=back ;;
+        *) KEY=other ;;
+        esac ;;
+    *) KEY=other ;;
+    esac
+}
+
+# choose <question> <options...>: sets CHOICE to the picked option's number, or -1 for back
+choose() {
+    local question=$1 i
+    shift
+    local options=("$@")
+    CHOICE=0
+    echo "${BOLD}$question${OFF} ${DIM}(arrow keys, then Enter)${OFF}"
+    printf '\e[?25l'
+    while :; do
+        for i in "${!options[@]}"; do
+            if [ "$i" -eq "$CHOICE" ]; then
+                printf '\e[K%s> %s%s\n' "$BLUE$BOLD" "${options[i]}" "$OFF"
+            else
+                printf '\e[K  %s\n' "${options[i]}"
+            fi
+        done
+        read_key
+        case $KEY in
+        up) CHOICE=$(((CHOICE + ${#options[@]} - 1) % ${#options[@]})) ;;
+        down) CHOICE=$(((CHOICE + 1) % ${#options[@]})) ;;
+        enter) break ;;
+        back) CHOICE=-1; break ;;
+        esac
+        printf '\e[%dA' "${#options[@]}"
+    done
+    printf '\e[?25h'
+}
+
+# tick <question> <add-ons...>: sets TICKED to the ticked add-ons; empty for back
+tick() {
+    local question=$1 at=0 i mark hint=
+    shift
+    local ids=("$@")
+    local -A on=()
+    [ ${#ids[@]} -gt 1 ] || on[${ids[0]}]=1
+    TICKED=()
+    echo "${BOLD}$question${OFF}"
+    echo "${DIM}Space ticks or unticks, Enter continues, Esc goes back${OFF}"
+    printf '\e[?25l'
+    while :; do
+        for i in "${!ids[@]}"; do
+            mark=' '
+            [ -z "${on[${ids[i]}]:-}" ] || mark=x
+            if [ "$i" -eq "$at" ]; then
+                printf '\e[K%s> [%s] %s%s' "$BLUE$BOLD" "$mark" "${NAME[${ids[i]}]}" "$OFF"
+            else
+                printf '\e[K  [%s] %s' "$mark" "${NAME[${ids[i]}]}"
+            fi
+            printf ' %s- %s%s\n' "$DIM" "${ABOUT[${ids[i]}]}" "$OFF"
+        done
+        printf '\e[K%s\n' "$hint"
+        read_key
+        hint=
+        case $KEY in
+        up) at=$(((at + ${#ids[@]} - 1) % ${#ids[@]})) ;;
+        down) at=$(((at + 1) % ${#ids[@]})) ;;
+        space) if [ -n "${on[${ids[at]}]:-}" ]; then unset "on[${ids[at]}]"; else on[${ids[at]}]=1; fi ;;
+        enter)
+            [ ${#on[@]} -eq 0 ] || break
+            hint="Nothing is ticked yet. Press Space to tick the marked line." ;;
+        back) on=(); break ;;
+        esac
+        printf '\e[%dA' $((${#ids[@]} + 1))
+    done
+    printf '\e[?25h'
+    for i in "${ids[@]}"; do [ -z "${on[$i]:-}" ] || TICKED+=("$i"); done
+}
+
+pause() {
+    echo
+    printf '%s' "${DIM}$1${OFF}"
+    read -rs </dev/tty
+    echo
+}
+
+menu() {
+    local id have new options actions
+    while :; do
+        printf '\e[H\e[2J'
+        echo "${BOLD}Plasma Extras${OFF} - login screen, lock screen and sound add-ons for KDE Plasma"
+        echo
+        have=() new=()
+        for id in "${IDS[@]}"; do
+            printf '  %-14s%s\n' "${NAME[$id]}" "$(status "$id")"
+            if installed "$id"; then have+=("$id"); elif [ -z "$(blocked "$id")" ]; then new+=("$id"); fi
+        done
+        echo
+
+        options=() actions=()
+        [ ${#new[@]} -eq 0 ] || { options+=("Install add-ons"); actions+=(install); }
+        [ ${#have[@]} -eq 0 ] || { options+=("Update or repair what I have" "Remove add-ons"); actions+=(update remove); }
+        options+=("Help" "Quit") actions+=(help quit)
+        choose "What would you like to do?" "${options[@]}"
+        [ "$CHOICE" -ge 0 ] || return 0
+        echo
+
+        case ${actions[CHOICE]} in
+        install)
+            tick "Which add-ons do you want?" "${new[@]}"
+            [ ${#TICKED[@]} -gt 0 ] || continue
+            work install "${TICKED[@]}" ;;
+        update) work install "${have[@]}" ;;
+        remove)
+            tick "Which add-ons should be removed? KDE's own version comes back." "${have[@]}"
+            [ ${#TICKED[@]} -gt 0 ] || continue
+            work remove "${TICKED[@]}" ;;
+        help) usage ;;
+        quit) return 0 ;;
+        esac
+        pause "Press Enter to go back to the menu."
+    done
+}
+
+usage() {
+    cat <<EOF
+Plasma Extras installs, updates and removes these add-ons:
+
+  login-screen   ${ABOUT[login-screen]}
+  lock-screen    ${ABOUT[lock-screen]}
+  sound-format   ${ABOUT[sound-format]}
+
+Start it without anything else for a menu, or name what to do:
+
+  plasma-extras install lock-screen sound-format
+  plasma-extras update                 updates or repairs the ones you have
+  plasma-extras remove lock-screen
+  plasma-extras status
+
+It always uses the newest version. Your settings are kept when you update.
+Guide and source: https://github.com/SugarButterBuns/plasma-extras
+EOF
+}
+
+# --- Start -----------------------------------------------------------------
+
+die() {
+    echo "${RED}$1${OFF}" >&2
+    # Opened from the application menu, the window would close before this can be read
+    [ "${2:-}" != menu ] || pause "Press Enter to close."
+    exit 1
+}
+
+main() {
+    local action=${1:-menu} id ids=()
+    [ $# -eq 0 ] || shift
+    case $action in
+    menu) { : </dev/tty; } 2>/dev/null && [ -t 1 ] || { usage; exit 1; } ;;
+    install | remove)
+        [ $# -gt 0 ] || die "Name the add-ons to $action: ${IDS[*]}"
+        for id; do [ -n "${NAME[$id]:-}" ] || die "There's no add-on called '$id'. Use: ${IDS[*]}"; done ;;
+    update | status) ;;
+    help | -h | --help) usage; exit 0 ;;
+    *) die "Unknown command '$action'. See: plasma-extras help" ;;
+    esac
+    [ "$(id -u)" -ne 0 ] || die "Run this as your normal user, without sudo." "$action"
+    command -v pacman >/dev/null || die "This only works on CachyOS, Arch and systems based on them." "$action"
+
+    if [ "$action" = status ]; then
+        for id in "${IDS[@]}"; do printf '%-14s%s\n' "${NAME[$id]}" "$(status "$id")"; done
+        exit 0
+    fi
+
+    # Without the add-ons next to it, get the newest version of everything and run that
+    DIR=$(cd "$(dirname "$0")" && pwd)
+    if [ ! -f "$DIR/sound-format/install.sh" ]; then
+        TMP=$(mktemp -d) || die "Couldn't make a temporary folder." "$action"
+        trap 'rm -rf "$TMP"' EXIT
+        echo "Getting the newest version..."
+        curl -fsSL --retry 2 -o "$TMP/extras.tar.gz" "$SOURCE" &&
+            mkdir "$TMP/extras" && tar -xzf "$TMP/extras.tar.gz" -C "$TMP/extras" --strip-components=1 &&
+            [ -f "$TMP/extras/plasma-extras" ] && [ -f "$TMP/extras/sound-format/install.sh" ] ||
+            die "Couldn't download Plasma Extras. Check your internet connection and try again." "$action"
+        bash "$TMP/extras/plasma-extras" "$action" "$@"
+        exit
+    fi
+
+    case $action in
+    menu)
+        trap 'printf "\e[?25h"' EXIT # The menu hides the cursor
+        menu ;;
+    update)
+        for id in "${IDS[@]}"; do ! installed "$id" || ids+=("$id"); done
+        [ ${#ids[@]} -gt 0 ] || die "No add-ons are installed yet."
+        work install "${ids[@]}" ;;
+    install)
+        for id; do
+            installed "$id" || [ -z "$(blocked "$id")" ] || die "${NAME[$id]} can't be installed: $(blocked "$id")."
+        done
+        work install "$@" ;;
+    remove)
+        for id; do installed "$id" || die "${NAME[$id]} isn't installed."; done
+        work remove "$@" ;;
+    esac
+}
+
+main "$@"
+exit

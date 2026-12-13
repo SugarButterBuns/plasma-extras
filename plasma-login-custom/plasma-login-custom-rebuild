@@ -84,6 +84,7 @@ pkgrel=${REL:-1}.99
 pkgdesc+=" (custom options, built for $TARGET)"
 source+=(custom-options.patch)
 sha256sums+=($(sha256sum custom-options.patch | cut -d' ' -f1))
+options+=(!debug)
 declare -F _arch_prepare >/dev/null || _arch_prepare() { :; }
 prepare() {
   _arch_prepare
