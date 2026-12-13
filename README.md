@@ -1,17 +1,18 @@
-# Plasma login and lock screen tweaks for CachyOS
+# Plasma login screen, lock screen and sound tweaks for CachyOS
 
-Two independent add-ons for KDE Plasma on CachyOS (or any Arch-based system):
+Three independent add-ons for KDE Plasma on CachyOS (or any Arch-based system):
 
 | Folder | Changes | What it adds |
 |---|---|---|
 | [`plasma-login-custom`](plasma-login-custom) | The **login screen** at boot (Plasma Login Manager) | Settings for the clock (seconds, position, size), the password box (when it shows, how long, how low) and wallpaper blur, in System Settings, plus a fix for the login wallpaper resetting |
 | [`lockscreen-noblur`](lockscreen-noblur) | The **lock screen** (Meta+L, after sleep) | No blur, top-left clock with seconds and year, click or key to show the password box |
+| [`sound-format`](sound-format) | **Sound settings** | A System Settings page to choose the bit depth and sample rate (Hz) of each sound device, like Windows has |
 
-You can install either one, or both.
+Install any of them; none needs the others.
 
 This is an unofficial project, not made or supported by KDE, Arch or CachyOS. Please don't
 report problems with it to them. It's made for Plasma Login Manager 6.8.4 and Plasma 6.8,
-and tested on one CachyOS machine. It changes your login and lock screens, so read the
+and tested on one CachyOS machine. It changes your login screen, lock screen and sound settings, so read the
 scripts before running them, and see [Removing](#removing) for how to undo everything.
 
 - **First time?** Follow [First-time install](#first-time-install).
@@ -41,7 +42,7 @@ cd plasma-login-custom
 ```
 
 Either way, your terminal is now in the downloaded folder. Run every command below from
-there. `ls` should show `README.md`, `lockscreen-noblur` and `plasma-login-custom`.
+there. `ls` should show `lockscreen-noblur`, `plasma-login-custom` and `sound-format`.
 
 ### 2. Login screen
 
@@ -89,6 +90,17 @@ Press Meta+L to see it, or preview without locking:
 Settings (timer, clock, password box position) are in `/etc/lockscreen-noblur.conf`;
 after editing, run `sudo lockscreen-noblur-apply`.
 
+### 4. Sound format page
+
+As your normal user (not with sudo):
+
+```sh
+sh sound-format/install.sh
+```
+
+Then open **System Settings → Sound Format**, pick a format for each device, and click
+**Apply**. More detail: [`sound-format/README.md`](sound-format/README.md)
+
 ## Updating from an earlier version
 
 Your settings are kept: the login screen's in `/etc/plasmalogin.conf`, the lock screen's in
@@ -131,7 +143,15 @@ Only if you installed it before:
 sudo sh lockscreen-noblur/install.sh
 ```
 
-### 4. Check your settings
+### 4. Install or update the sound format page
+
+This is new, so run it if you want the page, or have it already:
+
+```sh
+sh sound-format/install.sh
+```
+
+### 5. Check your settings
 
 Open **System Settings → Login Screen**. Options added since your last version start at
 Plasma's normal behavior, so set them now ([the options](#2-login-screen)). If your login
@@ -147,12 +167,15 @@ your options back (here the installed command is the right one):
 plasma-login-custom-rebuild
 ```
 
-The lock screen reapplies itself automatically after Plasma updates.
+The lock screen reapplies itself automatically after Plasma updates. The sound format page
+is its own package, so updates don't remove it. If it ever stops opening after a big KDE
+update, run `sh sound-format/install.sh` again.
 
 ## Removing
 
 - Login screen: see [`plasma-login-custom/README.md`](plasma-login-custom/README.md#remove)
 - Lock screen: `sudo sh lockscreen-noblur/uninstall.sh` (see [`lockscreen-noblur/README.md`](lockscreen-noblur/README.md))
+- Sound format page: `sh sound-format/uninstall.sh`
 
 ## Troubleshooting
 
@@ -166,6 +189,9 @@ The lock screen reapplies itself automatically after Plasma updates.
   once in System Settings → Login Screen and click Apply, and it will stay.
 - **Login screen build fails:** the official version stays installed and nothing changes.
   The usual cause is a KDE update that changed the code the patch edits.
+- **No sound after changing the sound format:** set the device back to Automatic on the Sound
+  Format page and click Apply. If the page doesn't open, run
+  `rm ~/.config/wireplumber/wireplumber.conf.d/90-sound-format.conf` and log out and back in.
 - **Lock screen wallpaper is black:** an earlier version of the lock screen patch did that.
   Run `sudo sh lockscreen-noblur/install.sh` from the new download.
 - **Lock screen shows a plain blue "The session has been locked" screen:** the lock screen

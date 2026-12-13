@@ -3,3 +3,8 @@
 # Local-only files
 /pics/
 *.zip
+
+# makepkg leftovers
+/sound-format/src/
+/sound-format/pkg/
+*.pkg.tar.*

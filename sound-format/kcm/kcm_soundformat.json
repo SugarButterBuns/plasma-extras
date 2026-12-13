@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Description": "Choose the bit depth and sample rate of sound devices",
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "audio-card",
+        "License": "GPL-2.0-or-later",
+        "Name": "Sound Format"
+    },
+    "X-KDE-Keywords": "sound,audio,bit depth,sample rate,sampling rate,hz,khz,hertz,24 bit,16 bit,32 bit,44100,48000,96000,192000,format,quality,speakers,headphones,headset,microphone,dac,pipewire",
+    "X-KDE-System-Settings-Parent-Category": "input-devices",
+    "X-KDE-Weight": 201
+}

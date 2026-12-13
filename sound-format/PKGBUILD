@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds from this folder. install.sh runs it without leaving build files here.
+pkgname=plasma-sound-format
+pkgver=1.0
+pkgrel=1
+pkgdesc="Sound Format page for System Settings: bit depth and sample rate of sound devices (unofficial)"
+arch=(x86_64)
+url="https://github.com/SugarButterBuns/plasma-login-custom"
+license=(GPL-2.0-or-later)
+depends=(gcc-libs glibc kcmutils kconfig kcoreaddons ki18n kirigami pipewire qt6-base qt6-declarative systemd wireplumber)
+makedepends=(cmake extra-cmake-modules)
+options=(!debug)
+
+build() {
+  cmake -S "$startdir" -B build -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
