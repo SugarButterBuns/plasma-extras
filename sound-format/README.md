@@ -4,8 +4,12 @@ Choose the bit depth and sample rate (Hz) of each sound device, like in Windows'
 settings. KDE Plasma has no setting for this.
 
 It adds a **Sound Format** page to System Settings, under Input & Output. For each device,
-pick a format such as "24 bit, 96000 Hz", or leave it on **Automatic**. Below each device
-you can see the format it's really running at while it's in use.
+pick a format such as "24 bit, 96000 Hz", or leave it on **Automatic**.
+
+**Test** plays a soft beep on an output every second until you press Stop. The **Live
+Monitor** at the bottom shows what each device is really doing, twice a second: bit depth,
+Hz, channels, and the sound driver's own name for the format. Press Test, pick another
+format and click Apply to watch it change.
 
 ## Install
 
@@ -37,7 +41,8 @@ remove it.
 The page asks PipeWire (`pw-dump`) for the devices and their formats. For USB devices it
 reads the exact list from `/proc/asound`. Your choices are written as WirePlumber rules to
 `~/.config/wireplumber/wireplumber.conf.d/90-sound-format.conf`, then WirePlumber is
-restarted. For outputs, the rule also makes PipeWire itself run at the chosen rate while
+restarted. The Live Monitor reads the sound driver's `/proc/asound/card*/pcm*/sub0` files,
+so it shows the hardware's format rather than PipeWire's settings. For outputs, the rule also makes PipeWire itself run at the chosen rate while
 the device is in use, so nothing is converted to 48000 Hz on the way. No system files are
 changed, and other WirePlumber rules you have are kept.
 

@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <numbers>
 
 K_PLUGIN_CLASS_WITH_JSON(SoundFormatKcm, "kcm_soundformat.json")
 
@@ -64,17 +66,36 @@ QList<Format> optionsFor(const DeviceModel::Row &row)
     return options;
 }
 
-QString statusOf(const Device &device)
+LiveStream readLive(const Device &device)
 {
-    const QString path = u"/proc/asound/card%1/pcm%2%3/sub0/hw_params"_s.arg(device.card).arg(device.pcm).arg(device.output ? u'p' : u'c');
-    Format format = Formats::parseHwParams(readFile(path));
-    if (!format.isValid()) {
-        return i18nc("@info:status of a sound device", "Not in use");
+    const QString dir = u"/proc/asound/card%1/pcm%2%3/sub0/"_s.arg(device.card).arg(device.pcm).arg(device.output ? u'p' : u'c');
+    LiveStream live = Formats::parseLive(readFile(dir + "hw_params"_L1), readFile(dir + "status"_L1));
+    if (const auto index = device.formats.indexOf(live.format); index >= 0) {
+        live.format = device.formats.at(index); // Knows the real bit depth
     }
-    if (const auto index = device.formats.indexOf(format); index >= 0) {
-        format = device.formats.at(index); // Knows the real bit depth
+    return live;
+}
+
+QString statusOf(const LiveStream &live)
+{
+    if (live.running) {
+        return i18nc("@info:status of a sound device", "In use");
     }
-    return i18nc("@info:status of a sound device, %1 is like '24 bit, 96000 Hz'", "In use at %1", label(format));
+    return live.isOpen() ? i18nc("@info:status of a sound device that's open but silent", "Idle") : i18nc("@info:status of a sound device", "Not in use");
+}
+
+// One second of stereo sound: a soft beep, then silence
+QByteArray testSound()
+{
+    constexpr int rate = 48000;
+    constexpr int beep = rate / 4;
+    QList<float> samples(rate * 2, 0.0f);
+    for (int i = 0; i < beep; ++i) {
+        const double time = double(i) / rate;
+        const double fade = std::sin(std::numbers::pi * i / beep); // In and out, so it doesn't click
+        samples[i * 2] = samples[i * 2 + 1] = float(0.1 * fade * std::sin(2 * std::numbers::pi * 660 * time));
+    }
+    return QByteArray(reinterpret_cast<const char *>(samples.constData()), samples.size() * sizeof(float));
 }
 
 KConfigGroup configGroup(const QString &name)
@@ -100,6 +121,8 @@ QVariant DeviceModel::data(const QModelIndex &index, int role) const
     }
     const Row &row = m_rows.at(index.row());
     switch (role) {
+    case NameRole:
+        return row.device.name;
     case DescriptionRole:
         return row.device.description;
     case OutputRole:
@@ -114,7 +137,17 @@ QVariant DeviceModel::data(const QModelIndex &index, int role) const
     case CurrentIndexRole:
         return row.choice.isValid() ? optionsFor(row).indexOf(row.choice) + 1 : 0;
     case StatusRole:
-        return row.status;
+        return statusOf(row.live);
+    case RunningRole:
+        return row.live.running;
+    case BitDepthRole:
+        return row.live.format.bits > 0 ? i18nc("@info bit depth", "%1 bit", row.live.format.bits) : QString();
+    case RateRole:
+        return row.live.format.rate > 0 ? i18nc("@info sample rate", "%1 Hz", QString::number(row.live.format.rate)) : QString();
+    case ChannelsRole:
+        return row.live.channels > 0 ? i18nc("@info number of sound channels", "%1 ch", row.live.channels) : QString();
+    case AlsaNameRole:
+        return row.live.alsaName;
     }
     return {};
 }
@@ -122,11 +155,17 @@ QVariant DeviceModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> DeviceModel::roleNames() const
 {
     return {
+        {NameRole, "name"},
         {DescriptionRole, "description"},
         {OutputRole, "output"},
         {OptionsRole, "options"},
         {CurrentIndexRole, "currentOption"},
         {StatusRole, "status"},
+        {RunningRole, "running"},
+        {BitDepthRole, "bitDepth"},
+        {RateRole, "rate"},
+        {ChannelsRole, "channels"},
+        {AlsaNameRole, "alsaName"},
     };
 }
 
@@ -148,12 +187,13 @@ void DeviceModel::setChoice(int row, const Format &choice)
     Q_EMIT dataChanged(index(row), index(row), {CurrentIndexRole});
 }
 
-void DeviceModel::updateStatus()
+void DeviceModel::updateLive()
 {
     for (int i = 0; i < m_rows.size(); ++i) {
-        if (const QString status = statusOf(m_rows.at(i).device); status != m_rows.at(i).status) {
-            m_rows[i].status = status;
-            Q_EMIT dataChanged(index(i), index(i), {StatusRole});
+        const LiveStream live = readLive(m_rows.at(i).device);
+        if (live != m_rows.at(i).live) {
+            m_rows[i].live = live;
+            Q_EMIT dataChanged(index(i), index(i), {StatusRole, RunningRole, BitDepthRole, RateRole, ChannelsRole, AlsaNameRole});
         }
     }
 }
@@ -174,6 +214,21 @@ SoundFormatKcm::SoundFormatKcm(QObject *parent, const KPluginMetaData &data)
             restartFinished(false);
         }
     });
+
+    // Keeps the test sound going until it's stopped
+    connect(&m_test, &QProcess::bytesWritten, this, [this] {
+        static const QByteArray sound = testSound();
+        if (m_test.bytesToWrite() < sound.size()) {
+            m_test.write(sound);
+        }
+    });
+    connect(&m_test, &QProcess::stateChanged, this, [this](QProcess::ProcessState state) {
+        // stopTest() clears the device first, so this is only for when the player quits by itself
+        if (state == QProcess::NotRunning && !m_testDevice.isEmpty()) {
+            stopTest();
+            setError(i18n("The test sound couldn't be played."));
+        }
+    });
 }
 
 SoundFormatKcm::~SoundFormatKcm()
@@ -181,6 +236,10 @@ SoundFormatKcm::~SoundFormatKcm()
     // Closing the window right after applying mustn't cut the restart short
     m_restart.disconnect(this);
     m_restart.waitForFinished(5000);
+
+    m_test.disconnect(this);
+    m_test.kill();
+    m_test.waitForFinished(1000);
 }
 
 DeviceModel *SoundFormatKcm::devices()
@@ -198,6 +257,11 @@ QString SoundFormatKcm::error() const
     return m_error;
 }
 
+QString SoundFormatKcm::testDevice() const
+{
+    return m_testDevice;
+}
+
 void SoundFormatKcm::choose(int row, int option)
 {
     const auto &rows = m_devices.rows();
@@ -208,11 +272,41 @@ void SoundFormatKcm::choose(int row, int option)
     updateState();
 }
 
-void SoundFormatKcm::updateStatus()
+void SoundFormatKcm::updateLive()
 {
-    if (!m_busy) {
-        m_devices.updateStatus();
+    m_devices.updateLive();
+}
+
+void SoundFormatKcm::toggleTest(const QString &device)
+{
+    if (m_busy) {
+        return;
     }
+    const bool stop = device == m_testDevice;
+    stopTest();
+    if (!stop) {
+        setError({});
+        startTest(device);
+    }
+}
+
+void SoundFormatKcm::startTest(const QString &device)
+{
+    m_testDevice = device;
+    Q_EMIT testDeviceChanged();
+    m_test.start(u"pw-cat"_s,
+                 {u"--playback"_s, u"--raw"_s, u"--format=f32"_s, u"--rate=48000"_s, u"--channels=2"_s, u"--target="_s + device, u"-"_s});
+    m_test.write(testSound());
+}
+
+void SoundFormatKcm::stopTest()
+{
+    if (!m_testDevice.isEmpty()) {
+        m_testDevice.clear();
+        Q_EMIT testDeviceChanged();
+    }
+    m_test.kill();
+    m_test.waitForFinished(1000);
 }
 
 void SoundFormatKcm::load()
@@ -250,7 +344,7 @@ void SoundFormatKcm::showDevices(const QList<Device> &devices)
         } else if (m_saved.contains(device.name) && m_supported.contains(device.name)) {
             device.formats = m_supported.value(device.name);
         }
-        rows << DeviceModel::Row{device, m_saved.value(device.name), statusOf(device)};
+        rows << DeviceModel::Row{device, m_saved.value(device.name), readLive(device)};
     }
     m_devices.setRows(rows);
     updateState();
@@ -316,6 +410,8 @@ void SoundFormatKcm::save()
     }
     KQuickConfigModule::save();
     m_undoing = false;
+    m_testAfterApplying = m_testDevice;
+    stopTest();
     setBusy(true);
     restartAudio();
 }
@@ -413,6 +509,10 @@ void SoundFormatKcm::finish()
 {
     showDevices(readDevices());
     setBusy(false);
+    if (!m_testAfterApplying.isEmpty()) {
+        startTest(m_testAfterApplying);
+        m_testAfterApplying.clear();
+    }
 }
 
 void SoundFormatKcm::setBusy(bool busy)

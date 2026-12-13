@@ -8,7 +8,7 @@ Three independent add-ons for CachyOS (or any Arch-based system):
 |---|---|---|
 | [`plasma-login-custom`](plasma-login-custom) | The **login screen** at boot (Plasma Login Manager) | Settings for the clock (seconds, position, size), the password box (when it shows, how long, how low) and wallpaper blur, in System Settings, plus a fix for the login wallpaper resetting |
 | [`lockscreen-noblur`](lockscreen-noblur) | The **lock screen** (Meta+L, after sleep) | No blur, top-left clock with seconds and year, click or key to show the password box |
-| [`sound-format`](sound-format) | **Sound settings** | A System Settings page to choose the bit depth and sample rate (Hz) of each sound device, like Windows has |
+| [`sound-format`](sound-format) | **Sound settings** | A System Settings page to choose the bit depth and sample rate (Hz) of each sound device, like Windows has, with a test sound and a live monitor |
 
 Install any of them; none needs the others.
 

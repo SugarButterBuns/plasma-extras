@@ -29,6 +29,20 @@ struct Format {
     }
 };
 
+// What the sound driver is doing with a device right now
+struct LiveStream {
+    Format format; // Not valid for formats this page doesn't offer, such as DSD
+    QString alsaName; // The driver's own name for the format; empty when the device is closed
+    int channels = 0;
+    bool running = false;
+
+    bool isOpen() const
+    {
+        return !alsaName.isEmpty();
+    }
+    bool operator==(const LiveStream &other) const = default;
+};
+
 struct Device {
     QString name; // PipeWire's node.name, which stays the same after a restart
     QString description;
@@ -51,8 +65,8 @@ QList<Device> parseDump(const QByteArray &json);
 // the exact combinations, and still lists them all while one is forced.
 QList<Format> parseUsbStream(const QString &text, bool output, int channels);
 
-// What a device is playing, from its hw_params file. Invalid when it's not in use.
-Format parseHwParams(const QString &text);
+// From a device's hw_params and status files in /proc/asound/card*/pcm*/sub*
+LiveStream parseLive(const QString &hwParams, const QString &status);
 
 // WirePlumber config that opens each device (by name) in its format
 QString toRules(const QMap<QString, Format> &choices);

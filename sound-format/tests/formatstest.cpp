@@ -120,13 +120,26 @@ private Q_SLOTS:
         QVERIFY(Formats::parseDump({}).isEmpty());
     }
 
-    void hwParams()
+    void live()
     {
-        const Format format = Formats::parseHwParams(
-            u"access: MMAP_INTERLEAVED\nformat: S24_3LE\nsubformat: STD\nchannels: 2\nrate: 96000 (96000/1)\nperiod_size: 512\n"_s);
-        QCOMPARE(describe({format}), QStringList({u"24/96000 S24LE"_s}));
-        QVERIFY(!Formats::parseHwParams(u"closed\n"_s).isValid());
-        QVERIFY(!Formats::parseHwParams(QString()).isValid());
+        const QString params = u"access: MMAP_INTERLEAVED\nformat: S24_3LE\nsubformat: STD\nchannels: 2\nrate: 96000 (96000/1)\nperiod_size: 512\n"_s;
+        LiveStream live = Formats::parseLive(params, u"state: RUNNING\nowner_pid   : 1234\n"_s);
+        QCOMPARE(describe({live.format}), QStringList({u"24/96000 S24LE"_s}));
+        QCOMPARE(live.alsaName, u"S24_3LE"_s);
+        QCOMPARE(live.channels, 2);
+        QVERIFY(live.isOpen() && live.running);
+
+        live = Formats::parseLive(params, u"state: PREPARED\n"_s);
+        QVERIFY(live.isOpen() && !live.running);
+
+        for (const QString &closed : {u"closed\n"_s, QString()}) {
+            live = Formats::parseLive(closed, closed);
+            QVERIFY(!live.isOpen() && !live.running && !live.format.isValid());
+        }
+
+        live = Formats::parseLive(u"format: DSD_U32_BE\nchannels: 2\nrate: 88200 (88200/1)\n"_s, u"state: RUNNING\n"_s);
+        QVERIFY(live.running && !live.format.isValid());
+        QCOMPARE(live.format.rate, 88200);
     }
 
     void savedFormat()

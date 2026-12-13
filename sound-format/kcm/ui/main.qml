@@ -44,10 +44,10 @@ KCM.ScrollViewKCM {
     }
 
     Timer {
-        interval: 2000
+        interval: 500
         repeat: true
-        running: root.visible && !kcm.busy
-        onTriggered: kcm.updateStatus()
+        running: root.visible
+        onTriggered: kcm.updateLive()
     }
 
     view: ListView {
@@ -69,11 +69,11 @@ KCM.ScrollViewKCM {
             id: delegate
 
             required property int index
+            required property string name
             required property string description
             required property bool output
             required property var options
             required property int currentOption
-            required property string status
 
             width: list.width
             hoverEnabled: false
@@ -87,24 +87,20 @@ KCM.ScrollViewKCM {
                     implicitWidth: Kirigami.Units.iconSizes.smallMedium
                     implicitHeight: Kirigami.Units.iconSizes.smallMedium
                 }
-                ColumnLayout {
+                QQC2.Label {
                     Layout.fillWidth: true
-                    spacing: 0
+                    text: delegate.description
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                }
+                QQC2.Button {
+                    readonly property bool playing: kcm.testDevice === delegate.name
 
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: delegate.description
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                    }
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: delegate.status
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font: Kirigami.Theme.smallFont
-                        color: Kirigami.Theme.disabledTextColor
-                    }
+                    visible: delegate.output
+                    text: playing ? i18nc("@action:button stop the test sound", "Stop") : i18nc("@action:button play a test sound", "Test")
+                    icon.name: playing ? "media-playback-stop" : "media-playback-start"
+                    Accessible.description: i18n("Plays a soft beep every second on %1", delegate.description)
+                    onClicked: kcm.toggleTest(delegate.name)
                 }
                 QQC2.ComboBox {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 11
@@ -127,6 +123,77 @@ KCM.ScrollViewKCM {
             icon.name: "audio-card"
             text: i18n("No sound devices found")
             explanation: i18n("Connect one, then click Refresh. Bluetooth devices aren't listed, because they choose their own format.")
+        }
+    }
+    footer: ColumnLayout {
+        visible: list.count > 0
+        spacing: Kirigami.Units.smallSpacing
+
+        Kirigami.ListSectionHeader {
+            Layout.fillWidth: true
+            text: i18nc("@title:group what the sound devices are doing right now", "Live Monitor")
+        }
+
+        ListView {
+            id: monitor
+
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 8)
+            clip: true
+            model: kcm.devices
+
+            delegate: RowLayout {
+                id: monitorRow
+
+                required property string description
+                required property string status
+                required property bool running
+                required property string bitDepth
+                required property string rate
+                required property string channels
+                required property string alsaName
+
+                width: monitor.width
+                height: Kirigami.Units.gridUnit * 1.6
+                spacing: Kirigami.Units.largeSpacing
+
+                Rectangle {
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    implicitWidth: Kirigami.Units.smallSpacing * 2
+                    implicitHeight: implicitWidth
+                    radius: width / 2
+                    color: monitorRow.running ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: monitorRow.description
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                }
+                QQC2.Label {
+                    text: [monitorRow.bitDepth, monitorRow.rate, monitorRow.channels, monitorRow.alsaName].filter(part => part.length > 0).join("  ")
+                    textFormat: Text.PlainText
+                    font.family: Kirigami.Theme.fixedWidthFont.family
+                    font.weight: monitorRow.running ? Font.DemiBold : Font.Normal
+                }
+                QQC2.Label {
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    horizontalAlignment: Text.AlignRight
+                    text: monitorRow.status
+                    textFormat: Text.PlainText
+                    color: monitorRow.running ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                }
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            text: i18n("Straight from the sound driver, twice a second. Press Test or play something to see it.")
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            wrapMode: Text.Wrap
         }
     }
 }

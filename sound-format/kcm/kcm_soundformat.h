@@ -20,17 +20,23 @@ class DeviceModel : public QAbstractListModel
 
 public:
     enum Roles {
-        DescriptionRole = Qt::UserRole + 1,
+        NameRole = Qt::UserRole + 1,
+        DescriptionRole,
         OutputRole,
         OptionsRole,
         CurrentIndexRole,
         StatusRole,
+        RunningRole,
+        BitDepthRole,
+        RateRole,
+        ChannelsRole,
+        AlsaNameRole,
     };
 
     struct Row {
         Device device;
         Format choice; // Invalid means automatic
-        QString status;
+        LiveStream live;
     };
 
     using QAbstractListModel::QAbstractListModel;
@@ -42,7 +48,7 @@ public:
     const QList<Row> &rows() const;
     void setRows(const QList<Row> &rows);
     void setChoice(int row, const Format &choice);
-    void updateStatus();
+    void updateLive();
 
 private:
     QList<Row> m_rows;
@@ -55,6 +61,8 @@ class SoundFormatKcm : public KQuickConfigModule
     Q_PROPERTY(DeviceModel *devices READ devices CONSTANT)
     Q_PROPERTY(bool busy READ isBusy NOTIFY busyChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    // The name of the device playing the test sound, or empty
+    Q_PROPERTY(QString testDevice READ testDevice NOTIFY testDeviceChanged)
 
 public:
     SoundFormatKcm(QObject *parent, const KPluginMetaData &data);
@@ -63,10 +71,13 @@ public:
     DeviceModel *devices();
     bool isBusy() const;
     QString error() const;
+    QString testDevice() const;
 
     // Picks an entry from a device's options; 0 is automatic
     Q_INVOKABLE void choose(int row, int option);
-    Q_INVOKABLE void updateStatus();
+    Q_INVOKABLE void updateLive();
+    // Plays a soft beep every second on an output, or stops it
+    Q_INVOKABLE void toggleTest(const QString &device);
 
     void load() override;
     void save() override;
@@ -75,6 +86,7 @@ public:
 Q_SIGNALS:
     void busyChanged();
     void errorChanged();
+    void testDeviceChanged();
 
 private:
     void showDevices(const QList<Device> &devices);
@@ -87,6 +99,8 @@ private:
     void finish();
     void setBusy(bool busy);
     void setError(const QString &error);
+    void startTest(const QString &device);
+    void stopTest();
 
     DeviceModel m_devices;
     QMap<QString, Format> m_saved; // By device name, including disconnected devices
@@ -102,4 +116,8 @@ private:
     bool m_undoing = false;
     bool m_busy = false;
     QString m_error;
+
+    QProcess m_test;
+    QString m_testDevice;
+    QString m_testAfterApplying;
 };

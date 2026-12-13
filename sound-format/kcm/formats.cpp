@@ -218,12 +218,19 @@ QList<Format> Formats::parseUsbStream(const QString &text, bool output, int chan
     return tidy(formats);
 }
 
-Format Formats::parseHwParams(const QString &text)
+LiveStream Formats::parseLive(const QString &hwParams, const QString &status)
 {
     static const QRegularExpression format(u"^format: (\\S+)"_s, QRegularExpression::MultilineOption);
+    static const QRegularExpression channels(u"^channels: (\\d+)"_s, QRegularExpression::MultilineOption);
     static const QRegularExpression rate(u"^rate: (\\d+)"_s, QRegularExpression::MultilineOption);
-    const QString name = fromAlsaName(format.match(text).captured(1));
-    return {name, bitsOf(name), rate.match(text).captured(1).toInt()};
+
+    LiveStream live;
+    live.alsaName = format.match(hwParams).captured(1);
+    const QString name = fromAlsaName(live.alsaName);
+    live.format = {name, bitsOf(name), rate.match(hwParams).captured(1).toInt()};
+    live.channels = channels.match(hwParams).captured(1).toInt();
+    live.running = live.isOpen() && status.startsWith("state: RUNNING"_L1);
+    return live;
 }
 
 QString Formats::toRules(const QMap<QString, Format> &choices)
