@@ -9,6 +9,11 @@ Two independent add-ons for KDE Plasma on CachyOS (or any Arch-based system):
 
 You can install either one, or both.
 
+This is an unofficial project, not made or supported by KDE, Arch or CachyOS. Please don't
+report problems with it to them. It's made for Plasma Login Manager 6.8.4 and Plasma 6.8,
+and tested on one CachyOS machine. It changes your login and lock screens, so read the
+scripts before running them, and see [Removing](#removing) for how to undo everything.
+
 - **First time?** Follow [First-time install](#first-time-install).
 - **Already installed an earlier version?** Follow [Updating from an earlier version](#updating-from-an-earlier-version).
 
@@ -16,9 +21,9 @@ You can install either one, or both.
 
 ### 1. Get the files onto CachyOS
 
-This repository is private, so the download needs your GitHub sign-in. Use one of these:
+Use one of these:
 
-**In a browser:** sign in to GitHub on the CachyOS machine, open this repository,
+**In a browser:** open this repository on the CachyOS machine,
 click **Code → Download ZIP**, and extract it in Dolphin (right-click → Extract → Extract
 archive here). The extracted folder is named `plasma-login-custom-main`. Open it, then
 press F4 (or right-click → Open Terminal Here) to get a terminal in it. Or type:
@@ -30,9 +35,8 @@ cd ~/Downloads/plasma-login-custom-main
 **In a terminal:**
 
 ```sh
-sudo pacman -S --needed github-cli
-gh auth login
-gh repo clone SugarButterBuns/plasma-login-custom
+sudo pacman -S --needed git
+git clone https://github.com/SugarButterBuns/plasma-login-custom.git
 cd plasma-login-custom
 ```
 
@@ -101,7 +105,7 @@ rm -rf ~/Downloads/plasma-login-custom-main
 Then download and extract the ZIP again as in [step 1 of the first-time install](#1-get-the-files-onto-cachyos),
 and open a terminal in the new `plasma-login-custom-main` folder.
 
-**If you cloned it with `gh`:** open a terminal in your clone (`~/plasma-login-custom` if you
+**If you cloned it:** open a terminal in your clone (`~/plasma-login-custom` if you
 cloned it from your home folder) and run:
 
 ```sh
@@ -167,3 +171,10 @@ The lock screen reapplies itself automatically after Plasma updates.
 - **Lock screen shows a plain blue "The session has been locked" screen:** the lock screen
   couldn't load. Run `sudo sh lockscreen-noblur/uninstall.sh` to go back to Plasma's own,
   and check `/usr/lib/kscreenlocker_greet --testing 2>&1 | grep -iE "qml|error"` for the reason.
+
+## License
+
+[GPL-2.0-or-later](LICENSE), except where a file says otherwise. The two clocks are based on
+KDE's `Clock.qml` (LGPL-2.0-or-later) and the lock screen fader on KDE's `WallpaperFader.qml`
+(GPL-2.0-or-later); both name their original authors. In `custom-options.patch`, changes to
+KDE's files are under the same license as the file they change.
