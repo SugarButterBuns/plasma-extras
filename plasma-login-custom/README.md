@@ -84,9 +84,10 @@ with. Running the new copy installs the new patch and updates the installed comm
 
 ## Remove
 
+From this folder, as your normal user (not with sudo):
+
 ```sh
-sudo pacman -S plasma-login-manager
-sudo rm -rf /usr/local/share/plasma-login-custom /usr/local/bin/plasma-login-custom-rebuild /etc/pacman.d/hooks/zz-plasma-login-custom.hook
+sh uninstall.sh
 ```
 
 ## Source
