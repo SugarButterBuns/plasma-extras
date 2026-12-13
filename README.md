@@ -1,22 +1,27 @@
 # Plasma Extras
 
-Login screen, lock screen and sound settings that KDE Plasma doesn't have, for CachyOS
-(or any Arch-based system). There are three add-ons. Pick any of them; none needs the others.
+**Extra settings for KDE Plasma's login screen, lock screen and sound.** Made for CachyOS,
+and works on other Arch-based systems. It's free, has no ads or tracking, and can be fully removed.
 
-| Add-on | What you get |
-|---|---|
-| [**Login screen**](plasma-login-custom) | More settings for the screen where you log in after starting the computer: clock with seconds, clock position and size, when the password box shows, and wallpaper blur. Also fixes the login wallpaper resetting. |
-| [**Lock screen**](lockscreen-noblur) | When you lock with Meta+L (Meta is the Windows key): no blur, a clock with seconds in the top left, and the password box only shows when you click or press a key. |
-| [**Sound Format**](sound-format) | A settings page to choose the bit depth and sample rate (Hz) of your headphones, speakers and microphone, like Windows has, with a test sound and a live monitor. |
+There are three add-ons. Pick the ones you want; none needs the others.
 
-This is an unofficial project, not made or supported by KDE, Arch or CachyOS. Please don't
-report problems with it to them. It's made for Plasma 6.8 and tested on one CachyOS machine.
-It changes system files, so read the scripts first if you want to know exactly what they do.
-You can [remove everything](#remove) again.
+| Add-on | Normal KDE Plasma | With the add-on |
+|---|---|---|
+| **Login screen**<br>after you start the computer | Clock without seconds, always in the center. Wallpaper always blurs. | Choose the clock's position and size, show seconds, turn off the blur, and decide when the password box shows. |
+| **Lock screen**<br>when you press Meta+L | Wallpaper blurs and the password box pops up when the mouse moves. | Wallpaper stays sharp, with a clock with seconds in the top left. The password box shows when you click or press a key, like Windows 11. |
+| **Sound Format**<br>in System Settings | No setting for bit depth or sample rate (Hz). | Pick them for each headset, speaker and microphone, like on Windows. Includes a test sound and a live monitor. |
+
+![The Sound Format page in System Settings, with a format list for each device and a live monitor below](images/sound-format.png)
+
+*The Sound Format page. The Live Monitor shows what each device is really using.*
+
+**On this page:** [Install](#install) · [Use](#use) · [Update](#update) · [Remove](#remove) ·
+[Is it safe?](#is-it-safe) · [Privacy](#privacy) · [If something goes wrong](#if-something-goes-wrong)
 
 ## Install
 
-You don't need to know Linux well for this. It's one small app with a menu.
+You don't need to know Linux well for this. It's one small app with a menu. It works on
+CachyOS and other Arch-based systems with KDE Plasma 6.8.
 
 **1. Open a terminal.** Press the Meta (Windows) key, type `Konsole`, and press Enter. Copy
 a command below, paste it there with **Ctrl+Shift+V**, and press Enter to run it.
@@ -60,11 +65,15 @@ again. You can delete the downloaded file.
 
 ## Use
 
-- **Lock screen:** press Meta+L. To change how it looks, see [its settings](lockscreen-noblur/README.md#settings).
-- **Sound Format:** open **System Settings → Sound Format**, pick a format and click **Apply**.
-  [More about it](sound-format/README.md)
-- **Login screen:** open **System Settings → Login Screen**, choose from the options below,
-  click **Apply**, and restart. Until you change something, it looks like it always did.
+- **Login screen:** open **System Settings → Login Screen**, choose your options, click
+  **Apply**, and restart. Until you change something, it looks like it always did.
+- **Lock screen:** press Meta+L (Meta is the Windows key). To change how it looks, see
+  [its settings](lockscreen-noblur/README.md#settings).
+- **Sound Format:** open **System Settings → Sound Format**, pick a format and click
+  **Apply**. Sound stops for a moment while it changes. [More about it](sound-format/README.md)
+
+<details>
+<summary>All login screen options</summary>
 
 | Option | What it does |
 |---|---|
@@ -75,6 +84,8 @@ again. You can delete the downloaded file.
 | **Hide after** | Seconds before the password box hides (Plasma's normal is 10) |
 | **Lower by** | Moves the password box down, up to 20% of the screen height |
 | **Blur when the login prompt is shown** | Untick it to keep the wallpaper sharp |
+
+</details>
 
 ## Update
 
@@ -96,6 +107,68 @@ after a big update, do the same.
 
 Open **Plasma Extras**, choose **Remove add-ons**, and tick the ones to remove. KDE's own
 version comes back. When none are left, the app removes itself too.
+
+## Is it safe?
+
+You're letting this change your login and lock screens, so it's fair to ask. Here is what it
+does, including the downsides.
+
+**Your password**
+
+- The add-ons don't read, save or send your password. They change how the login and lock
+  screens look and when the password box shows. The parts of KDE that check your password
+  aren't changed.
+- The app itself never sees it either. When it needs permission to change system files, the
+  password question comes from `sudo`, Linux's own tool for that.
+
+**What it changes**
+
+| Part | What it adds or changes |
+|---|---|
+| Login screen | Replaces the Plasma Login Manager package with one built on your computer from KDE's official source plus [this patch](plasma-login-custom/custom-options.patch). The source's KDE signature is checked first. Also adds a command that rebuilds it, `plasma-login-custom-rebuild`. |
+| Lock screen | Edits one Plasma file, `LockScreenUi.qml`, and keeps the original to put back. |
+| Sound Format | Adds one package. Your choices are saved in your own `~/.config` folder. |
+| The app | Adds the `plasma-extras` command and its application menu entry. |
+
+The login and lock screen add-ons also each add a small pacman hook. After a KDE update, one
+prints a reminder and the other puts the lock screen changes back.
+
+**What you should know before installing**
+
+- **You're trusting this GitHub account.** The app always downloads and runs the newest code
+  from this repository, some of it with administrator rights. The download is encrypted
+  (HTTPS) but not separately signed. To check the code first, see
+  [For experienced users](#for-experienced-users).
+- **It's unofficial.** It isn't made, checked or supported by KDE, Arch or CachyOS, so please
+  don't report problems with it to them. Nobody independent has done a security review.
+- **It's tested on one CachyOS computer**, plus a test system.
+
+**Updates and breakage**
+
+- You still get official security updates. A newer official login screen replaces this one
+  as usual, and your extra options turn off until you choose **Update or repair what I have**.
+- If the changed lock screen can't load, Plasma shows its own basic one, where you can still unlock.
+- If the login screen ever doesn't appear, press **Ctrl+Alt+F3**, log in with your username
+  and password, and put the official one back with `sudo pacman -S plasma-login-manager`. Then
+  restart with `reboot`.
+
+## Privacy
+
+- **Nothing is collected.** There's no account, tracking, statistics or crash reporting.
+- **The add-ons don't go online.** Only the app does, when you open it or use it to install something.
+- **Sound Format never records or listens.** It reads the names of your sound devices and the formats
+  they support, and the test only plays a beep. This stays on your computer.
+
+The app downloads only from these places. Like any website, they can see your IP address:
+
+| Where | What for |
+|---|---|
+| github.com | The app and the add-ons, each time you open the app |
+| Your normal CachyOS or Arch package servers | Tools needed to build the add-ons |
+| gitlab.archlinux.org | Arch's build recipe, for the login screen |
+| download.kde.org (or one of its mirrors) | KDE's source code, for the login screen |
+
+GitHub shows how many times the app was downloaded, but not who downloaded it.
 
 ## If something goes wrong
 
@@ -124,8 +197,9 @@ version comes back. When none are left, the app removes itself too.
 this repository to a temporary folder and runs the add-on's own installer from it. It also
 takes commands, such as `plasma-extras install lock-screen`; see `plasma-extras help`.
 
-You can also clone this repository and run `bash plasma-extras` in it, which uses the files
-in the clone, or install one add-on from its own folder; see the README there.
+**To read the code before running it,** clone this repository, look through it, and run
+`bash plasma-extras` in the clone. That uses the files in the clone instead of downloading
+the newest ones. The installed app always uses the newest ones. You can also install one add-on from its own folder; see the README there.
 
 The login screen add-on builds Plasma Login Manager 6.8.4 from KDE's source with Arch's own
 recipe plus a patch, compiled [for your CPU](plasma-login-custom/README.md#cpu-optimized-builds).
