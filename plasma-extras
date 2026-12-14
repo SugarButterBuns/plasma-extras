@@ -40,6 +40,10 @@ installed() {
 
 # Says why an add-on can't work on this computer, or nothing if it can
 blocked() {
+    if [ "$1" != lock-screen ] && [ "$(uname -m)" != x86_64 ]; then
+        echo "it needs a 64-bit Intel or AMD CPU"
+        return
+    fi
     case $1 in
     login-screen)
         [[ $(readlink /etc/systemd/system/display-manager.service) == */plasmalogin.service ]] ||
@@ -55,7 +59,7 @@ status() {
         why=$(blocked "$1")
         echo "${DIM}${why:-not installed}${OFF}"
     elif [ "$1" = login-screen ] && [ ! -e /usr/share/plasma-login-custom/installed ]; then
-        echo "${RED}turned off by a KDE update; choose Update to fix${OFF}"
+        echo "${RED}not active; choose Update or repair to turn it on${OFF}"
     else
         echo "${GREEN}installed${OFF}"
     fi
@@ -153,6 +157,23 @@ any_installed() {
     local id
     for id in "${IDS[@]}"; do ! installed "$id" || return 0; done
     return 1
+}
+
+# Shows the CPU and the most optimized build it can run
+show_cpu() {
+    local cpu best
+    cpu=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1)
+    printf '  %-14s%.60s\n' "Your CPU" "${cpu:-unknown}"
+    [ "$(uname -m)" = x86_64 ] || return 0
+    best=$(sh "$DIR/plasma-login-custom/plasma-login-custom-rebuild" detect)
+    case $best in
+    znver4) best+=" (AMD Zen 4 and newer)" ;;
+    x86-64-v4) best+=" (CPUs with AVX-512)" ;;
+    x86-64-v3) best+=" (CPUs with AVX2)" ;;
+    x86-64-v2) best+=" (CPUs with SSE4.2)" ;;
+    x86-64) best+=" (any 64-bit Intel or AMD CPU)" ;;
+    esac
+    printf '  %-14s%s\n' "Best build" "$best, picked automatically"
 }
 
 # --- Menu ------------------------------------------------------------------
@@ -259,6 +280,8 @@ menu() {
     while :; do
         printf '\e[H\e[2J'
         echo "${BOLD}Plasma Extras${OFF} - login screen, lock screen and sound add-ons for KDE Plasma"
+        echo
+        show_cpu
         echo
         have=() new=()
         for id in "${IDS[@]}"; do

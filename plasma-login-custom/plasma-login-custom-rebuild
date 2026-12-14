@@ -1,18 +1,46 @@
 #!/bin/sh
 # Builds and installs Plasma Login Manager with the custom-options patch
 # (clock, login prompt and wallpaper blur settings), using Arch's official build
-# recipe, compiled for your CPU like CachyOS's optimized packages.
+# recipe, compiled for your CPU.
 # Run as your normal user, not root:
-#   sh plasma-login-custom-rebuild [auto|x86-64|x86-64-v3|x86-64-v4|znver4]
-# auto (the default) picks the same CPU target as your CachyOS repositories.
+#   sh plasma-login-custom-rebuild [auto|x86-64|x86-64-v2|x86-64-v3|x86-64-v4|znver4]
+# auto (the default) picks the most optimized one your CPU can run.
+# detect only prints which one that is.
 set -eu
 [ "$(id -u)" -ne 0 ] || { echo "Run as your normal user, not with sudo." >&2; exit 1; }
 
 TARGET=${1:-auto}
 case $TARGET in
-auto | x86-64 | x86-64-v3 | x86-64-v4 | znver4) ;;
-*) echo "Unknown CPU target '$TARGET'. Use auto, x86-64, x86-64-v3, x86-64-v4 or znver4." >&2; exit 1 ;;
+auto | detect | x86-64 | x86-64-v2 | x86-64-v3 | x86-64-v4 | znver4) ;;
+*) echo "Unknown CPU target '$TARGET'. Use auto, x86-64, x86-64-v2, x86-64-v3, x86-64-v4 or znver4." >&2; exit 1 ;;
 esac
+
+# Succeeds if this CPU can run code built for target $1. A build it can't run
+# would crash the login screen at boot, so this is checked before building.
+supports() {
+    case $1 in
+    x86-64) true ;;
+    znver4) # AMD family 25 also includes Zen 3, which doesn't have AVX-512
+        awk -F '[[:space:]]*: ' '
+            $1 == "vendor_id" { amd = $2 == "AuthenticAMD" }
+            $1 == "cpu family" { family = $2 }
+            $1 == "flags" { avx512 = $2 ~ /avx512_bf16/ && $2 ~ /avx512_vpopcntdq/; exit }
+            END { exit !(amd && family >= 25 && avx512) }' /proc/cpuinfo ;;
+    *) /usr/lib/ld-linux-x86-64.so.2 --help | grep -q "^[[:space:]]*$1 (supported" ;;
+    esac
+}
+
+if [ "$TARGET" = auto ] || [ "$TARGET" = detect ]; then
+    ASKED=$TARGET
+    for TARGET in znver4 x86-64-v4 x86-64-v3 x86-64-v2 x86-64; do
+        ! supports "$TARGET" || break
+    done
+    [ "$ASKED" = auto ] || { echo "$TARGET"; exit 0; }
+fi
+supports "$TARGET" || {
+    echo "This CPU can't run code built for $TARGET, so the login screen would crash. Not building." >&2
+    exit 1
+}
 
 SHARE=/usr/local/share/plasma-login-custom
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -27,37 +55,8 @@ fi
 
 sudo pacman -S --needed base-devel git
 
-# Succeeds if this CPU can run code built for target $1. A build it can't run
-# would crash the login screen at boot, so this is checked before building.
-supports() {
-    case $1 in
-    x86-64) true ;;
-    znver4)
-        case $(gcc -march=native -Q --help=target | awk '$1 == "-march=" { print $2; exit }') in
-        znver[4-9]) true ;;
-        *) false ;;
-        esac ;;
-    *) /usr/lib/ld-linux-x86-64.so.2 --help | grep -q "^[[:space:]]*$1 (supported" ;;
-    esac
-}
-
-if [ "$TARGET" = auto ]; then
-    REPOS=$(pacman-conf --repo-list)
-    TARGET=x86-64
-    for pair in znver4:cachyos-znver4 x86-64-v4:cachyos-v4 x86-64-v3:cachyos-v3; do
-        if printf '%s\n' "$REPOS" | grep -qx "${pair#*:}" && supports "${pair%%:*}"; then
-            TARGET=${pair%%:*}
-            break
-        fi
-    done
-fi
-supports "$TARGET" || {
-    echo "This CPU can't run code built for $TARGET, so the login screen would crash. Not building." >&2
-    exit 1
-}
-TUNE=generic
-[ "$TARGET" != znver4 ] || TUNE=znver4
-echo "Building for CPU target: $TARGET"
+echo "Your CPU: $(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1)"
+echo "Building for: $TARGET"
 
 WORK=${XDG_CACHE_HOME:-$HOME/.cache}/plasma-login-custom
 rm -rf "$WORK"
@@ -92,8 +91,9 @@ prepare() {
 }
 build() {
   # The compiler uses the last -march/-mtune it's given, so these override the system's.
-  CFLAGS+=" -march=$TARGET -mtune=$TUNE"
-  CXXFLAGS+=" -march=$TARGET -mtune=$TUNE"
+  # -mtune only orders the code to suit this CPU, so other CPUs can still run it.
+  CFLAGS+=" -march=$TARGET -mtune=native"
+  CXXFLAGS+=" -march=$TARGET -mtune=native"
   _arch_build
 }
 package() {

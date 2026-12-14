@@ -46,6 +46,9 @@ You'll see this menu:
 ```
 Plasma Extras - login screen, lock screen and sound add-ons for KDE Plasma
 
+  Your CPU      AMD Ryzen 7 7800X3D 8-Core Processor
+  Best build    znver4 (AMD Zen 4 and newer), picked automatically
+
   Login screen  not installed
   Lock screen   not installed
   Sound Format  not installed
@@ -202,7 +205,7 @@ takes commands, such as `plasma-extras install lock-screen`; see `plasma-extras 
 the newest ones. The installed app always uses the newest ones. You can also install one add-on from its own folder; see the README there.
 
 The login screen add-on builds Plasma Login Manager 6.8.4 from KDE's source with Arch's own
-recipe plus a patch, compiled [for your CPU](plasma-login-custom/README.md#cpu-optimized-builds).
+recipe plus a patch, compiled for the best build [your CPU can run](plasma-login-custom/README.md#cpu-optimized-builds).
 
 ## License
 

@@ -45,22 +45,30 @@ then installs it. Set the options in System Settings, then reboot.
 
 ## CPU-optimized builds
 
-Like CachyOS's own packages, the build is compiled for your CPU. By default it picks the
-same target as your CachyOS repositories:
+The login screen is compiled on your computer, for your CPU. The script looks at the CPU
+itself, so this works the same on CachyOS, Arch and other Arch-based systems. It picks the
+first of these that your CPU can run:
 
-| Target | CachyOS repository | CPUs |
-|---|---|---|
-| `x86-64` | `cachyos` | Any 64-bit x86 CPU |
-| `x86-64-v3` | `cachyos-v3` | Most CPUs from 2015 on (AVX2) |
-| `x86-64-v4` | `cachyos-v4` | CPUs with AVX-512 |
-| `znver4` | `cachyos-znver4` | AMD Zen 4 and Zen 5 |
+| Build | CPUs |
+|---|---|
+| `znver4` | AMD Zen 4 and newer |
+| `x86-64-v4` | Other CPUs with AVX-512 |
+| `x86-64-v3` | CPUs with AVX2, which is most from 2015 on |
+| `x86-64-v2` | CPUs with SSE4.2, which is most from 2009 on |
+| `x86-64` | Any 64-bit Intel or AMD CPU |
+
+It's also tuned for your exact CPU model. The Plasma Extras app shows your CPU and the build
+it picks, or run `plasma-login-custom-rebuild detect`.
 
 To pick one yourself, name it: `plasma-login-custom-rebuild x86-64-v3`. The script refuses
-a target your CPU can't run, since that build would crash the login screen at boot.
-`pacman -Qi plasma-login-manager` shows the target in its description.
+one your CPU can't run, since that build would crash the login screen at boot.
+`pacman -Qi plasma-login-manager` shows the installed one in its description.
 
-The login screen spends almost all its time in Qt and the graphics driver, which CachyOS
-already optimizes, so don't expect a visible speed difference.
+If you move this system to a computer with an older CPU, first run
+`plasma-login-custom-rebuild x86-64`, which works on any of them.
+
+The login screen spends almost all its time in Qt and the graphics driver, so don't expect
+a visible speed difference.
 
 ## Updates and security fixes
 
