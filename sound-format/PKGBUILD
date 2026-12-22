@@ -2,7 +2,7 @@
 # Builds from this folder. install.sh runs it without leaving build files here.
 pkgname=plasma-sound-format
 pkgver=1.1
-pkgrel=2
+pkgrel=3
 pkgdesc="Sound Format page for System Settings: bit depth and sample rate of sound devices (unofficial)"
 arch=(x86_64)
 url="https://github.com/SugarButterBuns/plasma-extras"

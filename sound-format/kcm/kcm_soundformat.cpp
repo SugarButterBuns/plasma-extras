@@ -392,8 +392,7 @@ void SoundFormatKcm::save()
             m_saved.insert(name, row.choice);
             m_supported.insert(name, row.device.formats);
         } else {
-            m_saved.remove(name);
-            m_supported.remove(name);
+            m_saved.remove(name); // Not from m_supported, in case this is undone
         }
     }
     if (m_changed.isEmpty()) {

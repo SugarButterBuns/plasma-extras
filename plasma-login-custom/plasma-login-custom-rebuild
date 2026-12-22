@@ -67,7 +67,7 @@ cp "$SHARE/custom-options.patch" .
 
 # Release number just above the repo's, so pacman keeps this build until a
 # newer version (with any security fixes) comes out and replaces it.
-REL=$(pacman -Si plasma-login-manager | sed -n 's/^Version *: .*-\([0-9]*\).*/\1/p' | head -n 1)
+REL=$(LC_ALL=C pacman -Si plasma-login-manager | sed -n 's/^Version *: .*-\([0-9]*\).*/\1/p' | head -n 1)
 
 # Rename Arch's build steps so the steps below can run them with our additions.
 sed -i -E 's/^(prepare|build|package)\(\) *\{/_arch_\1() {/' PKGBUILD
