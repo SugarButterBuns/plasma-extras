@@ -1,0 +1,28 @@
+[package]
+name = "plasma-extras"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88" # let chains
+description = "Installs, updates and removes the Plasma Extras add-ons"
+license = "GPL-2.0-or-later"
+repository = "https://github.com/SugarButterBuns/plasma-extras"
+publish = false
+
+[dependencies]
+tempfile = "3.27"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["event", "process", "system", "termios"] }
+signal-hook = "0.4"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
