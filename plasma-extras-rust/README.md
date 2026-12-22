@@ -1,8 +1,8 @@
-# Plasma Extras app in Rust (trial)
+# Plasma Extras app in Rust (preview)
 
 A port of [`../plasma-extras`](../plasma-extras), the Bash app that is published and that
 the main README describes. Commands, menus, messages and exit codes are the same. This one
-isn't released.
+is released as a preview. The main README's download is still the Bash app.
 
 Build it on Linux:
 
@@ -61,11 +61,12 @@ A copy you downloaded replaces its own file. The one in the application menu bel
 so it's replaced the next time you install or update an add-on, which asks for your password
 anyway. Until then it fetches the new version each time you open it.
 
-There's no `newest-release` yet, so nothing updates until the first release:
+To release a new version:
 
 1. Raise `version` in `Cargo.toml`, run `cargo build --release` on Linux, and commit.
 2. Publish a GitHub release tagged `v` and the version, such as `v2.0.0`, with
-   `target/release/plasma-extras` attached.
+   `target/release/plasma-extras` attached. Mark it as a pre-release: the main README's command
+   starts the latest release with `bash`, which can't run this app.
 3. Only then write that version and the file's checksum to `newest-release`, and push it:
 
    ```sh
